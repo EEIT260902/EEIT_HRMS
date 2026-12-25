@@ -4,7 +4,7 @@
 
 ## 開發技術
 - **Java**: 17
-- **Framework**: Spring Boot 3.3.5 (Spring Web MVC / RESTful API, Spring Data JPA, Bean Validation)
+- **Framework**: Spring Boot 4.2.1 (Spring Web MVC / RESTful API, Spring Data JPA, Bean Validation)
 - **View & Frontend**: Thymeleaf + JavaScript (`fetch` / AJAX) + CSS
 - **Database**: Microsoft SQL Server
 - **Build Tool**: Maven
