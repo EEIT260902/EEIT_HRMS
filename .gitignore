@@ -1,0 +1,34 @@
+target/
+bin/
+out/
+
+# Eclipse / STS
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache
+
+# IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# VS Code
+.vscode/
+
+# Local environment & secrets (切勿將個人資料庫密碼推上 GitHub)
+src/main/resources/application-local.properties
+.env
+
+# Runtime uploads & logs
+uploads/
+logs/
+*.log
+
+# OS generated files
+.DS_Store
+Thumbs.db
