@@ -55,7 +55,8 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- Spring Security 與 Thymeleaf 權限標籤 -->
+         
+         <!-- Spring Security（開始實作模組 A 登入與權限時，一併取消以下三組依賴的註解）
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
@@ -64,6 +65,12 @@
             <groupId>org.thymeleaf.extras</groupId>
             <artifactId>thymeleaf-extras-springsecurity6</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        -->
 
         <!-- Spring Boot 4 測試套件（含 MockMvc、Security 與 JPA 測試自動配置） -->
         <dependency>
