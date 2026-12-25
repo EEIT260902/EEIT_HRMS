@@ -1,6 +1,6 @@
 # EEIT_HRMS 人力資源管理系統
 
-專題開發採用 **Spring Boot 3 + Thymeleaf + RESTful API + AJAX** 架構設計。
+專題開發採用 **Spring Boot 4.2 + Thymeleaf + RESTful API + AJAX** 架構設計。
 
 ## 開發技術
 - **Java**: 17
