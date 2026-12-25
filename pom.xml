@@ -24,7 +24,7 @@
     </properties>
 
     <dependencies>
-        <!-- Web MVC 與 RESTful JSON API (@Controller / @RestController) -->
+        <!-- Web MVC 與 RESTful JSON API (@Controller / @RestController，內建 Jackson 3) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
@@ -55,9 +55,7 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!--
-            Spring Security（待開始實作登入與權限模組時取消註解啟用，
-            避免專案初期自動攔截所有頁面與前端 AJAX REST API 請求）
+        <!-- Spring Security 與 Thymeleaf 權限標籤 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
@@ -66,12 +64,21 @@
             <groupId>org.thymeleaf.extras</groupId>
             <artifactId>thymeleaf-extras-springsecurity6</artifactId>
         </dependency>
-        -->
 
-        <!-- 測試套件 -->
+        <!-- Spring Boot 4 測試套件（含 MockMvc、Security 與 JPA 測試自動配置） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
