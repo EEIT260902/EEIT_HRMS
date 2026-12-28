@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"
+      xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{common/layout :: layout('權限不足', ~{::section})}">
+<body>
+<section>
+    <div class="row justify-content-center my-5">
+        <div class="col-md-7 col-lg-5">
+            <div class="hrms-card text-center p-4 p-md-5">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-theme-soft mb-3"
+                     style="width: 68px; height: 68px;">
+                    <i class="bi bi-shield-x fs-2"></i>
+                </div>
+                <h2 class="h4 fw-bold mb-2">無法存取此頁面</h2>
+                <p class="text-muted mb-4">
+                    您目前的帳號權限未涵蓋此項功能。如需開通相關權限，請洽詢系統管理員。<br>
+                    <small th:if="${deniedUri != null}">請求路徑：<code th:text="${deniedUri}">/payroll</code></small>
+                </p>
+                <div class="d-flex justify-content-center gap-2">
+                    <a th:href="@{/}" class="btn btn-primary px-4">
+                        <i class="bi bi-house-door me-1"></i>返回首頁
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{common/layout :: layout('角色權限設定', ~{::section})}">
+<body>
+<section>
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="hrms-card">
+                <div class="hrms-card-header">
+                    <span><i class="bi bi-award text-theme-primary me-2"></i>角色範本清單</span>
+                    <button sec:authorize="hasAuthority('ROLE_MANAGE')"
+                            type="button" class="btn btn-primary btn-sm" onclick="openCreateRoleModal()">
+                        <i class="bi bi-plus-lg"></i> 新增角色
+                    </button>
+                </div>
+                <div class="list-group list-group-flush" id="roleListGroup">
+                    <button th:each="r, stat : ${roles}"
+                            type="button"
+                            class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3 role-item-btn"
+                            th:classappend="${stat.first ? 'active' : ''}"
+                            th:data-roleid="${r.roleId}"
+                            th:data-rolecode="${r.roleCode}"
+                            th:data-rolename="${r.roleName}"
+                            onclick="selectRole(this)">
+                        <div>
+                            <div class="fw-bold" th:text="${r.roleName}">系統管理員</div>
+                            <small class="opacity-75 font-monospace" th:text="${r.roleCode}">SYS_ADMIN</small>
+                        </div>
+                        <div class="text-end">
+                            <span th:if="${r.isProtected}" class="badge bg-dark bg-opacity-25 text-reset">預設角色</span>
+                            <span th:unless="${r.isActive}" class="badge bg-danger">已停用</span>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="hrms-card">
+                <div class="hrms-card-header">
+                    <div>
+                        <i class="bi bi-sliders text-theme-primary me-2"></i>
+                        <span id="matrixTitle">角色功能權限與資料範圍</span>
+                    </div>
+                    <button sec:authorize="hasAuthority('ROLE_MANAGE')"
+                            type="button" class="btn btn-primary btn-sm" onclick="saveRoleMatrix()">
+                        <i class="bi bi-key-fill me-1"></i>動態金鑰授權並儲存
+                    </button>
+                </div>
+
+                <div id="sodNotice" class="alert alert-info rounded-0 border-0 border-bottom mb-0 small d-none">
+                    <i class="bi bi-shield-check me-1"></i>
+                    依內部權限分立規範，系統管理員角色僅負責系統帳號與權限維護，不開放勾選薪酬管理相關權限。
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hrms">
+                        <thead>
+                        <tr>
+                            <th style="width: 70px;">啟用</th>
+                            <th>所屬模組</th>
+                            <th>功能權限名稱</th>
+                            <th style="width: 210px;">資料可視範圍</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="p : ${permissions}" class="perm-row"
+                            th:data-permid="${p.permissionId}"
+                            th:data-permcode="${p.permissionCode}">
+                            <td>
+                                <input type="checkbox" class="form-check-input perm-enable-chk"
+                                       onchange="onPermToggle(this)">
+                            </td>
+                            <td>
+                                <span class="badge badge-soft-neutral" th:text="${p.moduleCode}">EMP</span>
+                            </td>
+                            <td>
+                                <div class="fw-semibold">
+                                    <span th:text="${p.permissionName}">檢視員工</span>
+                                    <span th:if="${p.isSensitive}" class="badge badge-soft-warning ms-1">重要權限</span>
+                                </div>
+                                <code class="small text-muted" th:text="${p.permissionCode}">EMPLOYEE_READ</code>
+                            </td>
+                            <td>
+                                <select class="form-select form-select-sm perm-scope-select" disabled>
+                                    <option value="SELF">僅限本人</option>
+                                    <option value="DIRECT_REPORTS">直屬團隊</option>
+                                    <option value="ASSIGNED">指定單位</option>
+                                    <option value="ALL">全公司</option>
+                                </select>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="createRoleModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-sm">
+            <form id="createRoleForm" class="modal-content needs-validation" novalidate>
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">新增角色範本</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">角色代碼 <span class="text-danger">*</span></label>
+                        <input type="text" id="newRoleCode" class="form-control" maxlength="40" required placeholder="例如：RECRUITER">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">角色名稱 <span class="text-danger">*</span></label>
+                        <input type="text" id="newRoleName" class="form-control" maxlength="100" required placeholder="例如：招募專員">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary w-100">建立角色</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script th:inline="javascript">
+        const roleMatrices = /*[[${roles}]]*/ [];
+        const matrixByRoleId = {};
+        roleMatrices.forEach(r => { matrixByRoleId[r.roleId] = r; });
+
+        let currentSelectedRoleId = roleMatrices.length ? roleMatrices[0].roleId : null;
+        const createRoleModal = new bootstrap.Modal(document.getElementById('createRoleModal'));
+
+        function onPermToggle(chk) {
+            const row = chk.closest('.perm-row');
+            const select = row.querySelector('.perm-scope-select');
+            select.disabled = !chk.checked;
+        }
+
+        function renderMatrixForRole(roleId) {
+            currentSelectedRoleId = Number(roleId);
+            const role = matrixByRoleId[currentSelectedRoleId];
+            if (!role) return;
+
+            document.getElementById('matrixTitle').textContent = `${role.roleName} (${role.roleCode}) - 權限設定`;
+            const isSysAdmin = role.roleCode === 'SYS_ADMIN';
+            document.getElementById('sodNotice').classList.toggle('d-none', !isSysAdmin);
+
+            const scopes = role.grantedScopes || {};
+            document.querySelectorAll('.perm-row').forEach(row => {
+                const permId = row.dataset.permid;
+                const permCode = row.dataset.permcode;
+                const chk = row.querySelector('.perm-enable-chk');
+                const sel = row.querySelector('.perm-scope-select');
+
+                const grantedScope = scopes[permId];
+                const sodBlocked = isSysAdmin && permCode.startsWith('SALARY_');
+
+                chk.disabled = sodBlocked;
+                if (grantedScope && !sodBlocked) {
+                    chk.checked = true;
+                    sel.value = grantedScope;
+                    sel.disabled = false;
+                } else {
+                    chk.checked = false;
+                    sel.value = 'ALL';
+                    sel.disabled = true;
+                }
+            });
+        }
+
+        function selectRole(btn) {
+            document.querySelectorAll('.role-item-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            renderMatrixForRole(btn.dataset.roleid);
+        }
+
+        function saveRoleMatrix() {
+            if (!currentSelectedRoleId) return;
+            const role = matrixByRoleId[currentSelectedRoleId];
+            const grants = [];
+            document.querySelectorAll('.perm-row').forEach(row => {
+                const chk = row.querySelector('.perm-enable-chk');
+                const sel = row.querySelector('.perm-scope-select');
+                if (chk.checked) {
+                    grants.push({
+                        permissionId: Number(row.dataset.permid),
+                        dataScope: sel.value
+                    });
+                }
+            });
+
+            HrmsCommon.authorizeWithDynamicKey(`更新角色權限設定：${role ? role.roleName : ''}`, async (dynamicKey) => {
+                const res = await HrmsCommon.apiFetch(`/api/admin/roles/${currentSelectedRoleId}/permissions`, {
+                    method: 'PUT',
+                    headers: { 'X-Dynamic-Auth-Key': dynamicKey },
+                    body: JSON.stringify({ grants })
+                });
+                matrixByRoleId[currentSelectedRoleId] = res.data;
+                HrmsCommon.showToast(res.message);
+            });
+        }
+
+        function openCreateRoleModal() {
+            document.getElementById('createRoleForm').reset();
+            createRoleModal.show();
+        }
+
+        document.getElementById('createRoleForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!e.target.checkValidity()) return;
+            try {
+                const res = await HrmsCommon.apiFetch('/api/admin/roles', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        roleCode: document.getElementById('newRoleCode').value.trim(),
+                        roleName: document.getElementById('newRoleName').value.trim()
+                    })
+                });
+                HrmsCommon.showToast(res.message);
+                setTimeout(() => window.location.reload(), 500);
+            } catch (err) {
+                HrmsCommon.showToast(err.message, 'danger');
+            }
+        });
+
+        if (currentSelectedRoleId) {
+            renderMatrixForRole(currentSelectedRoleId);
+        }
+    </script>
+</section>
+</body>
+</html>

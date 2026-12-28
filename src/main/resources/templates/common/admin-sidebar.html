@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+<aside id="hrmsSidebar" class="hrms-sidebar" th:fragment="adminSidebar">
+    <a class="hrms-brand" th:href="@{/admin}" title="系統管理中心總覽">
+        <span class="hrms-brand-mark"><i class="bi bi-shield-lock-fill"></i></span>
+        <div class="hrms-brand-text">
+            <div class="fw-bold lh-sm" style="font-size: 1.05rem;">EEIT HRMS</div>
+            <div class="hrms-brand-sub">系統與資安管理中心</div>
+        </div>
+    </a>
+
+    <nav class="hrms-nav-scroll">
+        <div class="hrms-nav-group" data-group-key="admin-overview">
+            <button type="button" class="hrms-nav-group-toggle">
+                <span>維運主控台</span>
+                <i class="bi bi-chevron-down group-arrow"></i>
+            </button>
+            <div class="hrms-nav-group-items">
+                <a class="hrms-nav-link"
+                   title="系統與資安總覽"
+                   th:classappend="${currentUri == '/admin' ? 'active' : ''}"
+                   th:href="@{/admin}">
+                    <i class="bi bi-speedometer2"></i>
+                    <span>系統與資安總覽</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="hrms-nav-group" data-group-key="admin-governance">
+            <button type="button" class="hrms-nav-group-toggle">
+                <span>帳號與權限治理</span>
+                <i class="bi bi-chevron-down group-arrow"></i>
+            </button>
+            <div class="hrms-nav-group-items">
+                <a class="hrms-nav-link"
+                   title="帳號與個人權限"
+                   sec:authorize="hasAnyAuthority('USER_READ','USER_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/admin/users') ? 'active' : ''}"
+                   th:href="@{/admin/users}">
+                    <i class="bi bi-person-lock"></i>
+                    <span>帳號與個人權限</span>
+                </a>
+                <a class="hrms-nav-link"
+                   title="角色權限設定"
+                   sec:authorize="hasAnyAuthority('ROLE_READ','ROLE_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/admin/roles') ? 'active' : ''}"
+                   th:href="@{/admin/roles}">
+                    <i class="bi bi-sliders"></i>
+                    <span>角色權限設定</span>
+                </a>
+                <a class="hrms-nav-link"
+                   title="敏感權限雙人覆核"
+                   sec:authorize="hasAnyAuthority('USER_MANAGE','ROLE_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/admin/sensitive-requests') ? 'active' : ''}"
+                   th:href="@{/admin/sensitive-requests}">
+                    <i class="bi bi-shield-check"></i>
+                    <span>敏感權限雙人覆核</span>
+                </a>
+                <a class="hrms-nav-link"
+                   title="安全稽核日誌"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/admin/audit-logs') ? 'active' : ''}"
+                   th:href="@{/admin/audit-logs}">
+                    <i class="bi bi-journal-code"></i>
+                    <span>安全稽核日誌</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="hrms-nav-group" data-group-key="admin-org-ref"
+             sec:authorize="hasAnyAuthority('DEPT_READ','POSITION_READ','EMPLOYEE_READ')">
+            <button type="button" class="hrms-nav-group-toggle">
+                <span>組織資料檢視</span>
+                <i class="bi bi-chevron-down group-arrow"></i>
+            </button>
+            <div class="hrms-nav-group-items">
+                <a class="hrms-nav-link"
+                   title="員工資料名冊"
+                   sec:authorize="hasAnyAuthority('EMPLOYEE_READ','EMPLOYEE_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/employee/employees') ? 'active' : ''}"
+                   th:href="@{/employee/employees}">
+                    <i class="bi bi-people"></i>
+                    <span>員工資料名冊</span>
+                </a>
+                <a class="hrms-nav-link"
+                   title="部門架構檢視"
+                   sec:authorize="hasAnyAuthority('DEPT_READ','DEPT_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/employee/departments') ? 'active' : ''}"
+                   th:href="@{/employee/departments}">
+                    <i class="bi bi-diagram-3"></i>
+                    <span>部門架構檢視</span>
+                </a>
+                <a class="hrms-nav-link"
+                   title="職位清單檢視"
+                   sec:authorize="hasAnyAuthority('POSITION_READ','POSITION_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/employee/positions') ? 'active' : ''}"
+                   th:href="@{/employee/positions}">
+                    <i class="bi bi-briefcase"></i>
+                    <span>職位清單檢視</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="hrms-sidebar-footer" sec:authorize="isAuthenticated()">
+        <span class="emp-avatar emp-avatar-sm">
+            <img th:if="${currentAvatarUrl != null}" th:src="${currentAvatarUrl}" alt="avatar">
+            <span th:if="${currentAvatarUrl == null}"
+                  th:text="${currentDisplayName != null and !#strings.isEmpty(currentDisplayName) ? #strings.substring(currentDisplayName, 0, 1) : '管'}">管</span>
+        </span>
+        <div class="hrms-sidebar-footer-text min-w-0">
+            <div class="fw-bold text-truncate" th:text="${currentDisplayName ?: #authentication.name}">系統管理員</div>
+            <div class="text-muted text-truncate" style="font-size: 0.74rem;" th:text="${currentRoleSummary ?: '系統管理中心'}">系統管理員</div>
+        </div>
+    </div>
+</aside>
+</body>
+</html>

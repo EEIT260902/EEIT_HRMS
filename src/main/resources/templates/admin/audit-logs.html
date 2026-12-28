@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"
+      xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{common/layout :: layout('安全與操作稽核日誌', ~{::section})}">
+<body>
+<section>
+    <div class="hrms-card mb-4">
+        <div class="hrms-card-body">
+            <form th:action="@{/admin/audit-logs}" method="get" class="row g-3 align-items-end">
+                <div class="col-sm-6 col-md-3">
+                    <label class="form-label small fw-semibold">執行結果</label>
+                    <select name="result" class="form-select">
+                        <option value="" th:selected="${selectedResult == ''}">全部結果</option>
+                        <option value="SUCCESS" th:selected="${selectedResult == 'SUCCESS'}">成功 (SUCCESS)</option>
+                        <option value="DENIED" th:selected="${selectedResult == 'DENIED'}">攔截拒絕 (DENIED)</option>
+                        <option value="FAILURE" th:selected="${selectedResult == 'FAILURE'}">驗證失敗 (FAILURE)</option>
+                    </select>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <label class="form-label small fw-semibold">系統模組</label>
+                    <select name="moduleCode" class="form-select">
+                        <option value="" th:selected="${selectedModule == ''}">全部模組</option>
+                        <option value="SEC" th:selected="${selectedModule == 'SEC'}">帳號與資安 (SEC)</option>
+                        <option value="EMP" th:selected="${selectedModule == 'EMP'}">人事與組織 (EMP)</option>
+                        <option value="ATT" th:selected="${selectedModule == 'ATT'}">出勤與差假 (ATT)</option>
+                        <option value="PAY" th:selected="${selectedModule == 'PAY'}">薪資與保險 (PAY)</option>
+                        <option value="REC" th:selected="${selectedModule == 'REC'}">招募與任用 (REC)</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">關鍵字檢索</label>
+                    <input type="text" name="keyword" class="form-control"
+                           th:value="${keyword}" placeholder="搜尋事件代碼、摘要內容、資源類型或來源 IP">
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">
+                        <i class="bi bi-search me-1"></i>查詢
+                    </button>
+                    <a th:href="@{/admin/audit-logs}" class="btn btn-light border" title="重設篩選條件">
+                        重設
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="hrms-card">
+        <div class="hrms-card-header">
+            <span><i class="bi bi-journal-code text-theme-primary me-2"></i>安全稽核軌跡清單</span>
+            <span class="badge badge-soft-neutral" th:text="${'顯示最新 ' + #lists.size(logs) + ' 筆'}">0 筆</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hrms">
+                <thead>
+                <tr>
+                    <th>時間</th>
+                    <th>操作人員</th>
+                    <th>模組</th>
+                    <th>事件類別</th>
+                    <th>結果</th>
+                    <th>來源 IP</th>
+                    <th>異動摘要與標的</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(logs)}">
+                    <td colspan="7" class="text-center text-muted py-5">
+                        查無符合篩選條件的稽核日誌紀錄
+                    </td>
+                </tr>
+                <tr th:each="log : ${logs}">
+                    <td class="small font-monospace text-nowrap"
+                        th:text="${log.createdAt != null ? #temporals.format(log.createdAt, 'yyyy-MM-dd HH:mm:ss') : '-'}">2026-01-01</td>
+                    <td>
+                        <div class="fw-semibold small" th:text="${log.actorDisplayName}">管理員</div>
+                        <div class="text-muted font-monospace" style="font-size: 0.74rem;" th:text="${log.actorUsername}">admin</div>
+                    </td>
+                    <td>
+                        <span class="badge badge-soft-neutral" th:text="${log.moduleCode}">SEC</span>
+                    </td>
+                    <td>
+                        <div class="fw-semibold small" th:text="${log.eventLabel}">事件</div>
+                        <div class="text-muted font-monospace" style="font-size: 0.72rem;" th:text="${log.eventCode}">EVENT_CODE</div>
+                    </td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${log.result == 'SUCCESS' ? 'badge-soft-success' : (log.result == 'DENIED' ? 'badge-soft-danger' : 'badge-soft-warning')}"
+                              th:text="${log.result == 'SUCCESS' ? '成功' : (log.result == 'DENIED' ? '攔截拒絕' : '失敗')}">成功</span>
+                    </td>
+                    <td class="small font-monospace text-muted" th:text="${log.ipAddress ?: '-'}">127.0.0.1</td>
+                    <td class="small">
+                        <div th:text="${log.changeSummary ?: '-'}">摘要</div>
+                        <div th:if="${log.resourceType != null}" class="text-muted font-monospace" style="font-size: 0.73rem;"
+                             th:text="${log.resourceType + (log.resourceId != null ? ' #' + log.resourceId : '')}">table #1</div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+</body>
+</html>
