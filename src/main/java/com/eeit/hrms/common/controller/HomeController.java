@@ -1,19 +1,10 @@
 package com.eeit.hrms.common.controller;
 
-import com.eeit.hrms.common.dto.DashboardSummaryDto;
-import com.eeit.hrms.common.dto.DataScope;
-import com.eeit.hrms.common.dto.LeaveBalanceItemDto;
-import com.eeit.hrms.common.security.CurrentUserProvider;
-import com.eeit.hrms.common.service.LeaveBalanceSummaryProvider;
-import com.eeit.hrms.employee.dto.EmployeeSummaryDto;
-import com.eeit.hrms.employee.dto.EmploymentStatus;
-import com.eeit.hrms.employee.entity.ResignationRequest;
-import com.eeit.hrms.employee.repository.DepartmentRepository;
-import com.eeit.hrms.employee.repository.EmployeeRepository;
-import com.eeit.hrms.employee.repository.PositionRepository;
-import com.eeit.hrms.employee.repository.ResignationRequestRepository;
-import com.eeit.hrms.employee.service.EmployeeQueryService;
-import com.eeit.hrms.security.repository.UserAccountRepository;
+import java.time.LocalDate;
+import java.time.Period;
+import java.util.ArrayList;
+import java.util.List;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -22,13 +13,19 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
-import java.time.LocalDate;
-import java.time.Period;
-import java.time.YearMonth;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import com.eeit.hrms.common.dto.DashboardSummaryDto;
+import com.eeit.hrms.common.dto.DataScope;
+import com.eeit.hrms.common.dto.LeaveBalanceItemDto;
+import com.eeit.hrms.common.security.CurrentUserProvider;
+import com.eeit.hrms.common.service.LeaveBalanceSummaryProvider;
+import com.eeit.hrms.employee.dto.EmployeeSummaryDto;
+import com.eeit.hrms.employee.dto.EmploymentStatus;
+import com.eeit.hrms.employee.repository.DepartmentRepository;
+import com.eeit.hrms.employee.repository.EmployeeRepository;
+import com.eeit.hrms.employee.repository.PositionRepository;
+import com.eeit.hrms.employee.repository.ResignationRequestRepository;
+import com.eeit.hrms.employee.service.EmployeeQueryService;
+import com.eeit.hrms.security.repository.UserAccountRepository;
 
 @Controller
 public class HomeController {
@@ -79,6 +76,9 @@ public class HomeController {
         long pendingResign;
         if (currentUserProvider.hasAuthority("RESIGNATION_EXECUTE") || reviewScope == DataScope.ALL) {
             pendingResign = resignationRepository.countByStatus("PENDING");
+        } else if (reviewScope == DataScope.ASSIGNED && empId != null) {
+            Long deptId = selfEmp != null ? selfEmp.departmentId() : null;
+            pendingResign = resignationRepository.countByAssignedScopeAndStatus(empId, deptId, "PENDING");
         } else if (reviewScope == DataScope.DIRECT_REPORTS && empId != null) {
             pendingResign = resignationRepository.countByEmployee_Manager_EmployeeIdAndStatus(empId, "PENDING");
         } else {

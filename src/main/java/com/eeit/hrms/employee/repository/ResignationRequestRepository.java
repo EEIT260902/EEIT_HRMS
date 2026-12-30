@@ -59,4 +59,19 @@ public interface ResignationRequestRepository extends JpaRepository<ResignationR
 
     long countByEmployee_Manager_EmployeeIdAndStatus(Long managerId, String status);
 
+    @Query("""
+            SELECT COUNT(r) FROM ResignationRequest r
+            JOIN r.employee e
+            LEFT JOIN e.manager m
+            WHERE r.status = :status
+              AND e.employeeId <> :managerId
+              AND (
+                  m.employeeId = :managerId
+                  OR (:departmentId IS NOT NULL AND e.department.departmentId = :departmentId)
+              )
+            """)
+    long countByAssignedScopeAndStatus(@Param("managerId") Long managerId,
+                                       @Param("departmentId") Long departmentId,
+                                       @Param("status") String status);
+
 }
