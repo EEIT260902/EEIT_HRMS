@@ -44,9 +44,8 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
 
     long countByIsActiveTrue();
 
-    /**
-     * 供 SessionVersionFilter 輕量級查詢帳號啟用狀態、鎖定狀態與 security_version。
-     */
+    long countByAccountLockedTrue();
+
     @Query("""
             SELECT u.isActive, u.accountLocked, u.securityVersion
             FROM UserAccount u
@@ -54,9 +53,6 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
             """)
     List<Object[]> findSecuritySnapshotById(@Param("userId") Long userId);
 
-    /**
-     * 當某角色權限異動時，批次遞增所有綁定該角色帳號的 security_version，觸發即時踢除。
-     */
     @Modifying
     @Query("""
             UPDATE UserAccount u

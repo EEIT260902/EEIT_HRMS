@@ -2,12 +2,10 @@ package com.eeit.hrms.employee.dto;
 
 import java.time.LocalDate;
 
-/**
- * 跨模組（供模組 D 招募確認報到呼叫 EmployeeOnboardingService.createFromOffer）入職建檔參數。
- */
 public record OnboardingOfferCommand(
         String employeeNo,
         String fullName,
+        String gender,
         String email,
         String phone,
         Long departmentId,
@@ -19,4 +17,21 @@ public record OnboardingOfferCommand(
         String username,
         String rawInitialPassword
 ) {
+    public OnboardingOfferCommand(
+            String employeeNo,
+            String fullName,
+            String email,
+            String phone,
+            Long departmentId,
+            Long positionId,
+            Long managerId,
+            LocalDate hireDate,
+            String cardUid,
+            String employmentStatus,
+            String username,
+            String rawInitialPassword
+    ) {
+        this(employeeNo, fullName, null, email, phone, departmentId, positionId, managerId,
+                hireDate, cardUid, employmentStatus, username, rawInitialPassword);
+    }
 }

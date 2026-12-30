@@ -45,6 +45,11 @@ public record UserAccountDto(
     ) {
     }
 
+    public record UpdateEmployeeRequest(
+            Long employeeId
+    ) {
+    }
+
     public record ResetPasswordRequest(
             @NotBlank(message = "請輸入新密碼")
             @Size(min = 6, max = 100, message = "新密碼長度至少需 6 個字元")

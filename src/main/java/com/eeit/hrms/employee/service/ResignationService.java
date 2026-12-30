@@ -55,8 +55,7 @@ public class ResignationService {
     public List<ResignationDto> findVisibleRequests() {
         DataScope reviewScope = currentUserProvider.getDataScope("RESIGNATION_REVIEW");
         if (currentUserProvider.hasAuthority("RESIGNATION_EXECUTE")
-                || reviewScope == DataScope.ALL
-                || reviewScope == DataScope.ASSIGNED) {
+                || reviewScope == DataScope.ALL) {
             return resignationRepository.findAllWithEmployeeDetails()
                     .stream()
                     .map(this::toDto)
@@ -67,6 +66,23 @@ public class ResignationService {
             return List.of();
         }
         if (currentUserProvider.hasAuthority("RESIGNATION_REVIEW")) {
+            if (reviewScope == DataScope.ASSIGNED) {
+                Long selfDeptId = employeeRepository.findByIdWithDetails(currentEmpId)
+                        .map(self -> self.getDepartment() != null ? self.getDepartment().getDepartmentId() : null)
+                        .orElse(null);
+                return resignationRepository.findAllWithEmployeeDetails()
+                        .stream()
+                        .filter(r -> {
+                            Employee e = r.getEmployee();
+                            if (e == null) return false;
+                            return currentEmpId.equals(e.getEmployeeId())
+                                    || (e.getManager() != null && currentEmpId.equals(e.getManager().getEmployeeId()))
+                                    || (selfDeptId != null && e.getDepartment() != null
+                                    && selfDeptId.equals(e.getDepartment().getDepartmentId()));
+                        })
+                        .map(this::toDto)
+                        .toList();
+            }
             return resignationRepository.findByManagerOrSelfWithDetails(currentEmpId)
                     .stream()
                     .map(this::toDto)
@@ -150,18 +166,29 @@ public class ResignationService {
         }
 
         DataScope scope = currentUserProvider.getDataScope("RESIGNATION_REVIEW");
-        boolean isAllScope = (scope == DataScope.ALL || scope == DataScope.ASSIGNED);
+        boolean isAllScope = (scope == DataScope.ALL);
         boolean isDirectManager = applicant.getManager() != null
                 && currentEmpId != null
                 && currentEmpId.equals(applicant.getManager().getEmployeeId());
+        boolean isAssignedDeptManager = false;
+        if (scope == DataScope.ASSIGNED && currentEmpId != null && applicant.getDepartment() != null) {
+            Long selfDeptId = employeeRepository.findByIdWithDetails(currentEmpId)
+                    .map(self -> self.getDepartment() != null ? self.getDepartment().getDepartmentId() : null)
+                    .orElse(null);
+            isAssignedDeptManager = selfDeptId != null
+                    && selfDeptId.equals(applicant.getDepartment().getDepartmentId());
+        }
 
-        if (!isAllScope && !isDirectManager) {
-            throw new ForbiddenOperationException("您非該名同仁之直屬主管，無法審核此申請單");
+        if (!isAllScope && !isDirectManager && !isAssignedDeptManager) {
+            throw new ForbiddenOperationException("您非該名同仁之直屬或所屬部門主管，無法審核此申請單");
         }
 
         String decision = reviewReq.decision().trim().toUpperCase();
         if (!"APPROVED".equals(decision) && !"REJECTED".equals(decision)) {
-            throw new BusinessException("請選擇有效的審核結果");
+            throw new BusinessException("請選擇有效的簽核結果");
+        }
+        if ("REJECTED".equals(decision) && (reviewReq.reviewComment() == null || reviewReq.reviewComment().isBlank())) {
+            throw new BusinessException("駁回申請時請填寫駁回原因");
         }
 
         req.setStatus(decision);

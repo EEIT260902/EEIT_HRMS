@@ -6,9 +6,6 @@ import jakarta.persistence.Embeddable;
 import java.io.Serializable;
 import java.util.Objects;
 
-/**
- * 對應 role_permissions 複合主鍵 (role_id, permission_id, data_scope)。
- */
 @Embeddable
 public class RolePermissionId implements Serializable {
 

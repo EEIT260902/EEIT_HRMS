@@ -35,24 +35,23 @@ public class EmployeeOnboardingServiceImpl implements EmployeeOnboardingService 
         }
 
         String empNo = (command.employeeNo() != null && !command.employeeNo().isBlank())
-                ? command.employeeNo().trim().toUpperCase()
-                : employeeService.generateTimestampEmployeeNo(command.departmentId());
+                ? command.employeeNo().trim()
+                : employeeService.generateTimestampEmployeeNo();
 
         String status = (command.employmentStatus() != null && !command.employmentStatus().isBlank())
                 ? command.employmentStatus().trim().toUpperCase()
                 : "PROBATION";
 
-        String username = (command.username() != null && !command.username().isBlank())
-                ? command.username().trim()
-                : empNo.toLowerCase();
+        String username = empNo;
 
         String initialPwd = (command.rawInitialPassword() != null && !command.rawInitialPassword().isBlank())
                 ? command.rawInitialPassword().trim()
-                : "Password@123";
+                : null;
 
         EmployeeSaveRequest saveReq = new EmployeeSaveRequest(
                 empNo,
                 command.fullName().trim(),
+                command.gender(),
                 command.email().trim(),
                 command.phone(),
                 command.departmentId(),

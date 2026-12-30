@@ -5,6 +5,7 @@ import com.eeit.hrms.common.exception.BusinessException;
 import com.eeit.hrms.common.exception.ForbiddenOperationException;
 import com.eeit.hrms.common.exception.ResourceNotFoundException;
 import com.eeit.hrms.common.security.CurrentUserProvider;
+import com.eeit.hrms.common.service.AccountCredentialMailService;
 import com.eeit.hrms.common.util.AvatarStorageService;
 import com.eeit.hrms.employee.dto.DepartmentDto;
 import com.eeit.hrms.employee.dto.EmployeeAnalyticsDto;
@@ -66,6 +67,7 @@ public class EmployeeService {
     private final CurrentUserProvider currentUserProvider;
     private final AvatarStorageService avatarStorageService;
     private final AuditLogService auditLogService;
+    private final AccountCredentialMailService credentialMailService;
 
     public EmployeeService(EmployeeRepository employeeRepository,
                            DepartmentRepository departmentRepository,
@@ -77,7 +79,8 @@ public class EmployeeService {
                            PasswordEncoder passwordEncoder,
                            CurrentUserProvider currentUserProvider,
                            AvatarStorageService avatarStorageService,
-                           AuditLogService auditLogService) {
+                           AuditLogService auditLogService,
+                           AccountCredentialMailService credentialMailService) {
         this.employeeRepository = employeeRepository;
         this.departmentRepository = departmentRepository;
         this.positionRepository = positionRepository;
@@ -89,42 +92,38 @@ public class EmployeeService {
         this.currentUserProvider = currentUserProvider;
         this.avatarStorageService = avatarStorageService;
         this.auditLogService = auditLogService;
+        this.credentialMailService = credentialMailService;
+    }
+
+    @Transactional(readOnly = true)
+    public String generateTimestampEmployeeNo() {
+        return generateTimestampEmployeeNo(Set.of());
     }
 
     @Transactional(readOnly = true)
     public String generateTimestampEmployeeNo(Long departmentId) {
-        String deptPrefix = "EMP";
-        if (departmentId != null) {
-            deptPrefix = departmentRepository.findById(departmentId)
-                    .map(Department::getDepartmentCode)
-                    .orElse("EMP");
-        }
-        return generateTimestampEmployeeNoByCode(deptPrefix, Set.of());
+        return generateTimestampEmployeeNo(Set.of());
     }
 
-    public String generateTimestampEmployeeNoByCode(String rawDeptCode, Set<String> reservedInBatch) {
-        String cleanPrefix = (rawDeptCode != null ? rawDeptCode.replaceAll("[^A-Za-z0-9_-]", "").toUpperCase() : "EMP");
-        if (cleanPrefix.isBlank()) {
-            cleanPrefix = "EMP";
-        }
-        if (cleanPrefix.length() > 13) {
-            cleanPrefix = cleanPrefix.substring(0, 13);
-        }
-
+    public String generateTimestampEmployeeNo(Set<String> reservedInBatch) {
         LocalDateTime cursor = LocalDateTime.now(TAIPEI_ZONE);
         String candidate;
         do {
-            candidate = cleanPrefix + cursor.format(MILLIS_NO_FMT);
+            candidate = cursor.format(MILLIS_NO_FMT);
             cursor = cursor.plusNanos(1_000_000L);
         } while ((reservedInBatch != null && reservedInBatch.contains(candidate))
                 || employeeRepository.existsByEmployeeNoIgnoreCase(candidate));
         return candidate;
     }
 
+    public String generateTimestampEmployeeNoByCode(String rawDeptCode, Set<String> reservedInBatch) {
+        return generateTimestampEmployeeNo(reservedInBatch);
+    }
+
     @Transactional(readOnly = true)
     public List<EmployeeSummaryDto> findVisibleEmployees() {
         DataScope scope = currentUserProvider.getDataScope("EMPLOYEE_READ");
-        if (currentUserProvider.hasAuthority("EMPLOYEE_MANAGE") || scope == DataScope.ALL || scope == DataScope.ASSIGNED) {
+        if (currentUserProvider.hasAuthority("EMPLOYEE_MANAGE") || scope == DataScope.ALL) {
             return employeeRepository.findAllWithDetails()
                     .stream()
                     .map(this::toSummary)
@@ -133,6 +132,18 @@ public class EmployeeService {
         Long currentEmpId = currentUserProvider.getCurrentEmployeeId();
         if (currentEmpId == null) {
             return List.of();
+        }
+        if (scope == DataScope.ASSIGNED) {
+            Long selfDeptId = employeeRepository.findByIdWithDetails(currentEmpId)
+                    .map(self -> self.getDepartment() != null ? self.getDepartment().getDepartmentId() : null)
+                    .orElse(null);
+            return employeeRepository.findAllWithDetails()
+                    .stream()
+                    .filter(e -> e.getEmployeeId().equals(currentEmpId)
+                            || (selfDeptId != null && e.getDepartment() != null && selfDeptId.equals(e.getDepartment().getDepartmentId()))
+                            || (e.getManager() != null && currentEmpId.equals(e.getManager().getEmployeeId())))
+                    .map(this::toSummary)
+                    .toList();
         }
         if (scope == DataScope.DIRECT_REPORTS) {
             return employeeRepository.findAllWithDetails()
@@ -261,8 +272,9 @@ public class EmployeeService {
         Employee manager = resolveAndValidateManager(null, req.managerId());
 
         String empNo = (req.employeeNo() != null && !req.employeeNo().isBlank())
-                ? req.employeeNo().trim().toUpperCase()
-                : generateTimestampEmployeeNoByCode(dept.getDepartmentCode(), Set.of());
+                ? req.employeeNo().trim()
+                : generateTimestampEmployeeNo(Set.of());
+        validateNumericEmployeeNo(empNo);
 
         String email = req.email().trim().toLowerCase();
         String cardUid = trimToNull(req.cardUid());
@@ -282,6 +294,7 @@ public class EmployeeService {
         }
 
         String phone = trimToNull(req.phone());
+        String gender = normalizeGender(req.gender());
         String emgName = trimToNull(req.emergencyContactName());
         String emgRel = trimToNull(req.emergencyContactRelation());
         String emgPhone = trimToNull(req.emergencyContactPhone());
@@ -290,6 +303,7 @@ public class EmployeeService {
         Employee emp = new Employee();
         emp.setEmployeeNo(empNo);
         emp.setFullName(req.fullName().trim());
+        emp.setGender(gender);
         emp.setEmail(email);
         emp.setPhone(phone);
         emp.setDepartment(dept);
@@ -316,25 +330,31 @@ public class EmployeeService {
         jobHistoryRepository.save(hireHistory);
 
         if (Boolean.TRUE.equals(req.createAccount())) {
-            String username = trimToNull(req.initialUsername()) != null
-                    ? req.initialUsername().trim()
-                    : empNo.toLowerCase();
+            String username = empNo;
             if (userAccountRepository.existsByUsernameIgnoreCase(username)) {
-                throw new BusinessException("登入帳號「" + username + "」已存在，請更換其他帳號名稱");
+                throw new BusinessException("登入帳號「" + username + "」已存在");
             }
-            String rawPwd = trimToNull(req.initialPassword()) != null
-                    ? req.initialPassword().trim()
-                    : "Password@123";
+            String customPwd = trimToNull(req.initialPassword());
+            boolean generatedRandomPwd = (customPwd == null);
+            String rawPwd = generatedRandomPwd
+                    ? credentialMailService.generateRandomPassword()
+                    : customPwd;
+
             UserAccount account = new UserAccount();
             account.setEmployee(saved);
             account.setUsername(username);
             account.setPasswordHash(passwordEncoder.encode(rawPwd));
             account.setIsActive(true);
             account.setSecurityVersion(1);
+            account.setMustChangePassword(generatedRandomPwd);
             UserAccount savedAccount = userAccountRepository.save(account);
 
             roleRepository.findByRoleCodeIgnoreCase("EMPLOYEE").ifPresent(empRole ->
                     userRoleRepository.save(new UserRole(savedAccount, empRole, currentUserProvider.getCurrentUserId()))
+            );
+
+            credentialMailService.sendWelcomeCredentialsAfterCommit(
+                    email, saved.getFullName(), empNo, username, rawPwd
             );
         }
 
@@ -358,6 +378,7 @@ public class EmployeeService {
                 new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
             int lineNum = 0;
+            boolean hasGenderColumn = false;
             while ((line = reader.readLine()) != null) {
                 lineNum++;
                 if (lineNum == 1 && line.startsWith("\uFEFF")) {
@@ -369,21 +390,26 @@ public class EmployeeService {
                 List<String> cols = parseCsvLine(line);
                 if (lineNum == 1 && !cols.isEmpty() && (cols.get(0).equalsIgnoreCase("fullName")
                         || cols.get(0).contains("姓名"))) {
+                    hasGenderColumn = cols.size() > 1 && (cols.get(1).equalsIgnoreCase("gender") || cols.get(1).contains("性別"));
                     continue;
                 }
-                if (cols.size() < 5) {
+                int minCols = hasGenderColumn ? 6 : 5;
+                if (cols.size() < minCols) {
                     throw new BusinessException("第 " + lineNum + " 列欄位不足（至少需包含：姓名、信箱、電話、部門代碼、職位代碼）");
                 }
 
-                String fullName = cols.get(0).trim();
-                String email = cols.get(1).trim();
-                String phone = cols.get(2).trim();
-                String deptCode = cols.get(3).trim();
-                String posCode = cols.get(4).trim();
-                String hireDateStr = cols.size() > 5 ? cols.get(5).trim() : "";
-                String statusStr = cols.size() > 6 && !cols.get(6).isBlank() ? cols.get(6).trim().toUpperCase() : "PROBATION";
-                String cardUid = cols.size() > 7 ? cols.get(7).trim() : "";
-                String customEmpNo = cols.size() > 8 ? cols.get(8).trim() : "";
+                int idx = 0;
+                String fullName = cols.get(idx++).trim();
+                String genderStr = hasGenderColumn ? cols.get(idx++).trim() : null;
+                String email = cols.get(idx++).trim();
+                String phone = cols.get(idx++).trim();
+                String deptCode = cols.get(idx++).trim();
+                String posCode = cols.get(idx++).trim();
+                String hireDateStr = cols.size() > idx ? cols.get(idx++).trim() : "";
+                String statusRaw = cols.size() > idx ? cols.get(idx++).trim() : "";
+                String statusStr = statusRaw.isBlank() ? "PROBATION" : statusRaw.toUpperCase();
+                String cardUid = cols.size() > idx ? cols.get(idx++).trim() : "";
+                String customEmpNo = cols.size() > idx ? cols.get(idx).trim() : "";
 
                 final int rowNo = lineNum;
                 Department dept = departmentRepository.findByDepartmentCodeIgnoreCase(deptCode)
@@ -399,17 +425,18 @@ public class EmployeeService {
                 }
 
                 String empNo = !customEmpNo.isBlank()
-                        ? customEmpNo.toUpperCase()
-                        : generateTimestampEmployeeNoByCode(dept.getDepartmentCode(), batchNos);
+                        ? customEmpNo.trim()
+                        : generateTimestampEmployeeNo(batchNos);
+                validateNumericEmployeeNo(empNo);
                 batchNos.add(empNo);
 
                 createEmployee(new EmployeeSaveRequest(
-                        empNo, fullName, email, phone,
+                        empNo, fullName, genderStr, email, phone,
                         dept.getDepartmentId(), pos.getPositionId(), null,
                         hireDate, cardUid, statusStr,
                         null, null, null,
                         "HIRE", hireDate, "CSV 批次匯入建檔",
-                        createAccounts, null, "Password@123"
+                        createAccounts, null, null
                 ));
                 imported++;
             }
@@ -455,24 +482,32 @@ public class EmployeeService {
             throw new BusinessException("已離退人員之主檔已結案封存，無法直接變更");
         }
 
-        String empNo = (req.employeeNo() != null && !req.employeeNo().isBlank())
-                ? req.employeeNo().trim().toUpperCase()
-                : emp.getEmployeeNo();
+        String requestedEmpNo = trimToNull(req.employeeNo());
+        if (requestedEmpNo != null && !requestedEmpNo.equalsIgnoreCase(emp.getEmployeeNo())) {
+            throw new BusinessException("員工編號於建檔後不可變更");
+        }
+        String empNo = emp.getEmployeeNo();
+
+        LocalDate effectiveHireDate = emp.getHireDate();
+        if (req.hireDate() != null && !Objects.equals(emp.getHireDate(), req.hireDate())) {
+            if (!"PENDING_ONBOARD".equalsIgnoreCase(emp.getEmploymentStatus())) {
+                throw new BusinessException("員工已正式報到，到職日期不可修改（以免影響年資起算）");
+            }
+            effectiveHireDate = req.hireDate();
+        }
+
         String email = req.email().trim().toLowerCase();
-        String cardUid = trimToNull(req.cardUid());
+        String cardUid = req.cardUid() != null ? trimToNull(req.cardUid()) : emp.getCardUid();
         String status = req.employmentStatus().trim().toUpperCase();
 
         if (!EmploymentStatus.HR_EDITABLE_CODES.contains(status)) {
             throw new BusinessException("請選擇有效的在職狀態（正式離職或退休請透過離職審核作業辦理）");
         }
-        if (employeeRepository.existsByEmployeeNoIgnoreCaseAndEmployeeIdNot(empNo, employeeId)) {
-            throw new BusinessException("員工編號「" + empNo + "」已被其他員工使用");
-        }
         if (employeeRepository.existsByEmailIgnoreCaseAndEmployeeIdNot(email, employeeId)) {
             throw new BusinessException("電子郵件「" + email + "」已被其他員工使用");
         }
         if (cardUid != null && employeeRepository.existsByCardUidIgnoreCaseAndEmployeeIdNot(cardUid, employeeId)) {
-            throw new BusinessException("門禁卡號「" + cardUid + "」已被其他員工綁定");
+            throw new BusinessException("卡號「" + cardUid + "」已被其他員工綁定");
         }
 
         Department oldDept = emp.getDepartment();
@@ -506,6 +541,7 @@ public class EmployeeService {
         }
 
         String phone = trimToNull(req.phone());
+        String gender = normalizeGender(req.gender());
         String emgName = trimToNull(req.emergencyContactName());
         String emgRel = trimToNull(req.emergencyContactRelation());
         String emgPhone = trimToNull(req.emergencyContactPhone());
@@ -513,12 +549,15 @@ public class EmployeeService {
 
         emp.setEmployeeNo(empNo);
         emp.setFullName(req.fullName().trim());
+        if (gender != null) {
+            emp.setGender(gender);
+        }
         emp.setEmail(email);
         emp.setPhone(phone);
         emp.setDepartment(newDept);
         emp.setPosition(newPos);
         emp.setManager(newMgr);
-        emp.setHireDate(req.hireDate());
+        emp.setHireDate(effectiveHireDate);
         emp.setCardUid(cardUid);
         emp.setEmploymentStatus(status);
         emp.setEmergencyContactName(emgName);
@@ -593,12 +632,24 @@ public class EmployeeService {
             return;
         }
         DataScope scope = currentUserProvider.getDataScope("EMPLOYEE_READ");
-        if (scope == DataScope.ALL || scope == DataScope.ASSIGNED) {
+        if (scope == DataScope.ALL) {
             return;
         }
         Long currentEmpId = currentUserProvider.getCurrentEmployeeId();
         if (currentEmpId != null && currentEmpId.equals(target.getEmployeeId())) {
             return;
+        }
+        if (scope == DataScope.ASSIGNED && currentEmpId != null) {
+            Long selfDeptId = employeeRepository.findByIdWithDetails(currentEmpId)
+                    .map(self -> self.getDepartment() != null ? self.getDepartment().getDepartmentId() : null)
+                    .orElse(null);
+            if (selfDeptId != null && target.getDepartment() != null
+                    && selfDeptId.equals(target.getDepartment().getDepartmentId())) {
+                return;
+            }
+            if (target.getManager() != null && currentEmpId.equals(target.getManager().getEmployeeId())) {
+                return;
+            }
         }
         if (scope == DataScope.DIRECT_REPORTS
                 && currentEmpId != null
@@ -607,6 +658,20 @@ public class EmployeeService {
             return;
         }
         throw new ForbiddenOperationException("您未具備檢視此位員工詳細資料的權限");
+    }
+
+    private String normalizeGender(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String v = raw.trim().toUpperCase();
+        if ("MALE".equals(v) || "M".equals(v) || "男".equals(v)) {
+            return "MALE";
+        }
+        if ("FEMALE".equals(v) || "F".equals(v) || "女".equals(v)) {
+            return "FEMALE";
+        }
+        throw new BusinessException("性別請選擇男（MALE）或女（FEMALE）");
     }
 
     private void validatePhoneAndEmergencyContact(String phone, String emgName, String emgRel, String emgPhone) {
@@ -659,6 +724,12 @@ public class EmployeeService {
             return "TRANSFER";
         }
         return "MANAGER_CHANGE";
+    }
+
+    private void validateNumericEmployeeNo(String empNo) {
+        if (empNo == null || !empNo.matches("^\\d+$")) {
+            throw new BusinessException("員工編號僅限純數字格式");
+        }
     }
 
     private String trimToNull(String val) {

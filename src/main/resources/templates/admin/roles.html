@@ -11,7 +11,8 @@
                 <div class="hrms-card-header">
                     <span><i class="bi bi-award text-theme-primary me-2"></i>角色範本清單</span>
                     <button sec:authorize="hasAuthority('ROLE_MANAGE')"
-                            type="button" class="btn btn-primary btn-sm" onclick="openCreateRoleModal()">
+                            type="button" class="btn btn-primary btn-sm"
+                            data-action="create" onclick="openCreateModal()">
                         <i class="bi bi-plus-lg"></i> 新增角色
                     </button>
                 </div>
@@ -28,9 +29,8 @@
                             <div class="fw-bold" th:text="${r.roleName}">系統管理員</div>
                             <small class="opacity-75 font-monospace" th:text="${r.roleCode}">SYS_ADMIN</small>
                         </div>
-                        <div class="text-end">
-                            <span th:if="${r.isProtected}" class="badge bg-dark bg-opacity-25 text-reset">預設角色</span>
-                            <span th:unless="${r.isActive}" class="badge bg-danger">已停用</span>
+                        <div class="text-end" th:unless="${r.isActive}">
+                            <span class="badge bg-danger">已停用</span>
                         </div>
                     </button>
                 </div>
@@ -45,14 +45,15 @@
                         <span id="matrixTitle">角色功能權限與資料範圍</span>
                     </div>
                     <button sec:authorize="hasAuthority('ROLE_MANAGE')"
-                            type="button" class="btn btn-primary btn-sm" onclick="saveRoleMatrix()">
-                        <i class="bi bi-key-fill me-1"></i>動態金鑰授權並儲存
+                            type="button" class="btn btn-primary btn-sm"
+                            data-action="configurePermissions" onclick="configurePermissions()">
+                        <i class="bi bi-key-fill me-1"></i>配置權限
                     </button>
                 </div>
 
                 <div id="sodNotice" class="alert alert-info rounded-0 border-0 border-bottom mb-0 small d-none">
                     <i class="bi bi-shield-check me-1"></i>
-                    依內部權限分立規範，系統管理員角色僅負責系統帳號與權限維護，不開放勾選薪酬管理相關權限。
+                    依職責分離規範，系統管理員不可配置薪酬管理權限。
                 </div>
 
                 <div class="table-responsive">
@@ -117,7 +118,8 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="submit" class="btn btn-primary w-100">建立角色</button>
+                    <button type="button" class="btn btn-light" data-action="cancel" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary" data-action="create">新增角色</button>
                 </div>
             </form>
         </div>
@@ -175,7 +177,7 @@
             renderMatrixForRole(btn.dataset.roleid);
         }
 
-        function saveRoleMatrix() {
+        function configurePermissions() {
             if (!currentSelectedRoleId) return;
             const role = matrixByRoleId[currentSelectedRoleId];
             const grants = [];
@@ -190,7 +192,7 @@
                 }
             });
 
-            HrmsCommon.authorizeWithDynamicKey(`更新角色權限設定：${role ? role.roleName : ''}`, async (dynamicKey) => {
+            HrmsCommon.authorizeWithDynamicKey(`配置角色權限：${role ? role.roleName : ''}`, async (dynamicKey) => {
                 const res = await HrmsCommon.apiFetch(`/api/admin/roles/${currentSelectedRoleId}/permissions`, {
                     method: 'PUT',
                     headers: { 'X-Dynamic-Auth-Key': dynamicKey },
@@ -200,11 +202,13 @@
                 HrmsCommon.showToast(res.message);
             });
         }
+        const saveRoleMatrix = configurePermissions;
 
-        function openCreateRoleModal() {
+        function openCreateModal() {
             document.getElementById('createRoleForm').reset();
             createRoleModal.show();
         }
+        const openCreateRoleModal = openCreateModal;
 
         document.getElementById('createRoleForm').addEventListener('submit', async (e) => {
             e.preventDefault();

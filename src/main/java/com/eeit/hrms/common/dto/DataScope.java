@@ -1,9 +1,5 @@
 package com.eeit.hrms.common.dto;
 
-/**
- * 角色權限 4 層資料可視範圍（對應 DB CHECK: SELF / DIRECT_REPORTS / ASSIGNED / ALL）。
- * 一人多角色時，同一個 permission_code 的資料範圍取最大聯集（rank 較高者）。
- */
 public enum DataScope {
     SELF(1, "僅限本人"),
     DIRECT_REPORTS(2, "直屬部屬"),

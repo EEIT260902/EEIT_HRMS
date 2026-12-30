@@ -16,9 +16,6 @@ public class AuthController {
         this.currentUserProvider = currentUserProvider;
     }
 
-    /**
-     * 一般員工／主管／人資登入入口（禁止純系統管理員由此登入）。
-     */
     @GetMapping("/login")
     public String employeeLoginPage() {
         if (currentUserProvider.getCurrentUserId() != null) {
@@ -27,9 +24,6 @@ public class AuthController {
         return "auth/login";
     }
 
-    /**
-     * 系統管理員專屬登入入口（禁止一般員工由此登入）。
-     */
     @GetMapping("/admin/login")
     public String adminLoginPage() {
         if (currentUserProvider.getCurrentUserId() != null) {

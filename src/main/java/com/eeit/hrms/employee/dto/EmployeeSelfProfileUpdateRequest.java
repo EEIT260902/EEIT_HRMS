@@ -2,9 +2,6 @@ package com.eeit.hrms.employee.dto;
 
 import jakarta.validation.constraints.Size;
 
-/**
- * 員工自助修改個資白名單 DTO：僅開放電話與緊急聯絡人 3 欄，徹底阻絕前端竄改部門、職位、卡號或狀態。
- */
 public record EmployeeSelfProfileUpdateRequest(
         @Size(max = 30, message = "聯絡電話不可超過 30 字元")
         String phone,

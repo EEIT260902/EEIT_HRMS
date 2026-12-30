@@ -2,7 +2,7 @@
 <html lang="zh-Hant"
       xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
-      th:replace="~{common/layout :: layout('部門管理', ~{::section})}">
+      th:replace="~{common/layout :: layout(${#authorization.expression('hasAuthority(''DEPT_MANAGE'')') ? '部門管理' : '部門架構查詢'}, ~{::section})}">
 <body>
 <section>
     <div class="hrms-card">
@@ -11,7 +11,8 @@
                 <i class="bi bi-diagram-3 text-theme-primary me-2"></i>部門清單
             </div>
             <button sec:authorize="hasAuthority('DEPT_MANAGE')"
-                    type="button" class="btn btn-primary btn-sm" onclick="openCreateDeptModal()">
+                    type="button" class="btn btn-primary btn-sm"
+                    data-action="create" onclick="openCreateModal()">
                 <i class="bi bi-plus-lg me-1"></i>新增部門
             </button>
         </div>
@@ -37,36 +38,44 @@
                     </td>
                     <td>
                         <span th:if="${d.isActive}" class="badge badge-soft-success">啟用中</span>
-                        <span th:unless="${d.isActive}" class="badge badge-soft-danger">已停用</span>
+                        <span th:unless="${d.isActive}" class="badge badge-soft-danger">已裁撤</span>
                     </td>
                     <td class="text-end" sec:authorize="hasAuthority('DEPT_MANAGE')">
                         <button type="button" class="btn btn-sm btn-outline-secondary me-1"
+                                data-action="edit"
                                 th:data-id="${d.departmentId}"
                                 th:data-code="${d.departmentCode}"
                                 th:data-name="${d.departmentName}"
                                 th:data-location="${d.location ?: ''}"
-                                onclick="openEditDeptModal(this)">
+                                onclick="openEditModal(this)">
                             編輯
                         </button>
                         <button th:if="${d.isActive}" type="button" class="btn btn-sm btn-outline-danger"
-                                th:onclick="|toggleDeptStatus(${d.departmentId}, false)|">
-                            停用
+                                data-action="dissolveDepartment"
+                                th:data-id="${d.departmentId}"
+                                th:data-name="${d.departmentName}"
+                                onclick="dissolveDepartment(this.dataset.id, this.dataset.name)">
+                            裁撤部門
                         </button>
                         <button th:unless="${d.isActive}" type="button" class="btn btn-sm btn-outline-success"
-                                th:onclick="|toggleDeptStatus(${d.departmentId}, true)|">
-                            啟用
+                                data-action="activateDepartment"
+                                th:data-id="${d.departmentId}"
+                                th:data-name="${d.departmentName}"
+                                onclick="activateDepartment(this.dataset.id, this.dataset.name)">
+                            啟用部門
                         </button>
                     </td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(departments)}">
-                    <td colspan="6" class="text-center text-muted py-4">目前尚無部門資料</td>
+                    <td th:attr="colspan=${#authorization.expression('hasAuthority(''DEPT_MANAGE'')') ? 6 : 5}"
+                        class="text-center text-muted py-4">目前尚無部門資料</td>
                 </tr>
                 </tbody>
             </table>
         </div>
     </div>
 
-    <div class="modal fade" id="deptModal" tabindex="-1" aria-hidden="true">
+    <div sec:authorize="hasAuthority('DEPT_MANAGE')" class="modal fade" id="deptModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
             <form id="deptForm" class="modal-content needs-validation" novalidate>
                 <div class="modal-header">
@@ -91,33 +100,37 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
-                    <button type="submit" class="btn btn-primary">儲存</button>
+                    <button type="button" class="btn btn-light" data-action="cancel" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" id="deptSubmitBtn" class="btn btn-primary" data-action="save">儲存</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <script>
+    <script sec:authorize="hasAuthority('DEPT_MANAGE')">
         const deptModal = new bootstrap.Modal(document.getElementById('deptModal'));
 
-        function openCreateDeptModal() {
+        function openCreateModal() {
             document.getElementById('deptForm').reset();
             document.getElementById('deptForm').classList.remove('was-validated');
             document.getElementById('deptId').value = '';
             document.getElementById('deptModalTitle').textContent = '新增部門';
+            document.getElementById('deptSubmitBtn').textContent = '儲存';
             deptModal.show();
         }
+        const openCreateDeptModal = openCreateModal;
 
-        function openEditDeptModal(btn) {
+        function openEditModal(btn) {
             document.getElementById('deptForm').classList.remove('was-validated');
             document.getElementById('deptId').value = btn.dataset.id;
             document.getElementById('deptCode').value = btn.dataset.code;
             document.getElementById('deptName').value = btn.dataset.name;
             document.getElementById('deptLocation').value = btn.dataset.location;
             document.getElementById('deptModalTitle').textContent = '編輯部門資料';
+            document.getElementById('deptSubmitBtn').textContent = '儲存變更';
             deptModal.show();
         }
+        const openEditDeptModal = openEditModal;
 
         document.getElementById('deptForm').addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -141,9 +154,19 @@
             }
         });
 
-        async function toggleDeptStatus(id, active) {
-            const actionLabel = active ? '啟用' : '停用';
-            if (!confirm(`確定要${actionLabel}此部門嗎？`)) return;
+        async function dissolveDepartment(id, name = '') {
+            const label = name ? `「${name}」` : '此部門';
+            if (!confirm(`確認裁撤部門${label}嗎？`)) return;
+            await updateDeptStatus(id, false);
+        }
+
+        async function activateDepartment(id, name = '') {
+            const label = name ? `「${name}」` : '此部門';
+            if (!confirm(`確認重新啟用部門${label}嗎？`)) return;
+            await updateDeptStatus(id, true);
+        }
+
+        async function updateDeptStatus(id, active) {
             try {
                 const res = await HrmsCommon.apiFetch(`/api/employee/departments/${id}/status?active=${active}`, {
                     method: 'PATCH'
@@ -154,6 +177,7 @@
                 HrmsCommon.showToast(err.message, 'danger');
             }
         }
+        const toggleDeptStatus = updateDeptStatus;
     </script>
 </section>
 </body>

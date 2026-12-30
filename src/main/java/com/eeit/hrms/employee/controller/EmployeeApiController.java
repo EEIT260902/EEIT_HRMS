@@ -44,16 +44,16 @@ public class EmployeeApiController {
     @GetMapping("/employees/preview-no")
     @PreAuthorize("hasAuthority('EMPLOYEE_MANAGE')")
     public ApiResponse<Map<String, String>> previewEmployeeNo(@RequestParam(required = false) Long departmentId) {
-        String generated = employeeService.generateTimestampEmployeeNo(departmentId);
+        String generated = employeeService.generateTimestampEmployeeNo();
         return ApiResponse.ok(Map.of("employeeNo", generated));
     }
 
     @GetMapping("/employees/import-template")
     @PreAuthorize("hasAuthority('EMPLOYEE_MANAGE')")
     public ResponseEntity<byte[]> downloadCsvTemplate() {
-        String csv = "\uFEFFfullName,email,phone,departmentCode,positionCode,hireDate,employmentStatus,cardUid,employeeNo\r\n"
-                + "張雅筑,yachu.chang@eeit-hrms.local,0918-222-333,IT,SR_ENG,2026-12-28,PROBATION,CARD-IT-0108,\r\n"
-                + "林柏宇,poyu.lin@eeit-hrms.local,0926-555-777,HR,STAFF,2026-12-28,INTERN,,\r\n";
+        String csv = "\uFEFFfullName,gender,email,phone,departmentCode,positionCode,hireDate,employmentStatus\r\n"
+                + "張雅筑,FEMALE,yachu.chang@eeit-hrms.local,0918-222-333,IT,SR_ENG,2026-12-28,PROBATION\r\n"
+                + "林柏宇,MALE,poyu.lin@eeit-hrms.local,0926-555-777,HR,STAFF,2026-12-28,INTERN\r\n";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"employee_import_template.csv\"")
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
@@ -66,7 +66,10 @@ public class EmployeeApiController {
             @RequestParam("file") MultipartFile file,
             @RequestParam(defaultValue = "true") boolean createAccounts) {
         int count = employeeService.importEmployeesFromCsv(file, createAccounts);
-        return ApiResponse.ok("已完成批次匯入，共新增 " + count + " 位員工", Map.of("importedCount", count));
+        String msg = createAccounts
+                ? "已匯入 " + count + " 位員工並寄送初始密碼"
+                : "已匯入 " + count + " 位員工";
+        return ApiResponse.ok(msg, Map.of("importedCount", count));
     }
 
     @GetMapping("/employees/{id}")
@@ -84,7 +87,11 @@ public class EmployeeApiController {
     @PostMapping("/employees")
     @PreAuthorize("hasAuthority('EMPLOYEE_MANAGE')")
     public ApiResponse<EmployeeSummaryDto> create(@Valid @RequestBody EmployeeSaveRequest req) {
-        return ApiResponse.ok("員工建檔完成", employeeService.createEmployee(req));
+        EmployeeSummaryDto created = employeeService.createEmployee(req);
+        String msg = Boolean.TRUE.equals(req.createAccount())
+                ? "員工已新增，初始密碼已寄送至 " + created.email()
+                : "員工已新增";
+        return ApiResponse.ok(msg, created);
     }
 
     @PutMapping("/employees/{id}")

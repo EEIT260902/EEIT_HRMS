@@ -1,6 +1,7 @@
 package com.eeit.hrms.security.service;
 
 import com.eeit.hrms.common.dto.DataScope;
+import com.eeit.hrms.employee.dto.EmploymentStatus;
 import com.eeit.hrms.security.entity.Role;
 import com.eeit.hrms.security.entity.RolePermission;
 import com.eeit.hrms.security.entity.UserAccount;
@@ -65,7 +66,6 @@ public class HrmsUserDetailsService implements UserDetailsService {
             authorities.add(new SimpleGrantedAuthority("ROLE_" + r.getRoleCode()));
         }
 
-        // 一人多角色權限取聯集，相同 permission_code 資料可視範圍取最高層級
         Map<String, DataScope> permissionScopes = new LinkedHashMap<>();
         if (!roleIds.isEmpty()) {
             List<RolePermission> rps = rolePermissionRepository.findActiveByRoleIds(roleIds);
@@ -77,7 +77,6 @@ public class HrmsUserDetailsService implements UserDetailsService {
             }
         }
 
-        // 合併有效期間內之個人臨時授權 (P1 user_permission_grants)
         List<UserPermissionGrant> grants = grantRepository.findEffectiveGrants(user.getUserId(), LocalDateTime.now());
         for (UserPermissionGrant g : grants) {
             String code = g.getPermission().getPermissionCode();
@@ -87,6 +86,8 @@ public class HrmsUserDetailsService implements UserDetailsService {
         }
 
         Long empId = user.getEmployee() != null ? user.getEmployee().getEmployeeId() : null;
+        boolean empWorking = user.getEmployee() == null
+                || !EmploymentStatus.isSeparatedCode(user.getEmployee().getEmploymentStatus());
         String displayName = user.getEmployee() != null
                 ? user.getEmployee().getFullName()
                 : user.getUsername() + " (系統管理員)";
@@ -97,9 +98,10 @@ public class HrmsUserDetailsService implements UserDetailsService {
                 user.getUsername(),
                 user.getPasswordHash(),
                 displayName,
-                Boolean.TRUE.equals(user.getIsActive()),
+                Boolean.TRUE.equals(user.getIsActive()) && empWorking,
                 nonLocked,
                 user.getSecurityVersion(),
+                Boolean.TRUE.equals(user.getMustChangePassword()),
                 roleNames,
                 permissionScopes,
                 authorities

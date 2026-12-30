@@ -2,204 +2,376 @@
 <html lang="zh-Hant"
       xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
-      th:replace="~{common/layout :: layout('首頁總覽', ~{::section})}">
+      th:replace="~{common/layout :: layout('個人工作台', ~{::section})}">
 <body>
 <section>
-    <div class="hrms-card mb-4">
-        <div class="hrms-card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
-            <div class="d-flex align-items-center gap-3">
-                <div class="emp-avatar emp-avatar-xl" style="cursor: pointer;"
-                     title="點擊編輯個人頭像"
-                     th:data-avatar="${currentAvatarUrl ?: ''}"
-                     th:data-char="${currentDisplayName != null and !#strings.isEmpty(currentDisplayName) ? #strings.substring(currentDisplayName, 0, 1) : '員'}"
-                     onclick="HrmsCommon.openAvatarEditor({ currentUrl: this.dataset.avatar || null, fallbackChar: this.dataset.char, title: '編輯個人頭像' })">
-                    <img th:if="${currentAvatarUrl != null}" th:src="${currentAvatarUrl}" alt="avatar">
-                    <span th:if="${currentAvatarUrl == null}"
-                          th:text="${currentDisplayName != null and !#strings.isEmpty(currentDisplayName) ? #strings.substring(currentDisplayName, 0, 1) : '員'}">員</span>
-                </div>
-                <div>
-                    <span class="badge bg-theme-soft rounded-pill px-3 py-1 mb-1">個人工作總覽</span>
-                    <h2 class="h4 fw-bold mb-1">
-                        您好，<span th:text="${currentDisplayName ?: #authentication.name}">同仁</span>
-                    </h2>
-                    <p class="text-muted mb-0 small">
-                        <span th:if="${dashboardSummary.employeeNo != null}">
-                            員工編號：<strong class="font-monospace" th:text="${dashboardSummary.employeeNo}">EMP001</strong> ｜
-                            所屬部門：<strong th:text="${dashboardSummary.departmentName}">人資部</strong> ｜
-                            現任職位：<strong th:text="${dashboardSummary.positionName}">專員</strong>
-                        </span>
-                    </p>
+    <div class="glass-card hero-banner-card" id="customShortcutsSection" th:data-userid="${currentUserId ?: 0}">
+        <div class="row g-3 align-items-center">
+            <div class="col-lg-5">
+                <div class="hero-user-box">
+                    <a th:if="${currentEmployeeId != null}"
+                       th:href="@{/employee/profile}"
+                       class="hero-avatar-circle text-decoration-none"
+                       title="前往個人資料維護">
+                        <img th:if="${currentAvatarUrl != null}" th:src="${currentAvatarUrl}" alt="頭像">
+                        <span th:if="${currentAvatarUrl == null}"
+                              th:text="${currentDisplayName != null and !#strings.isEmpty(currentDisplayName) ? #strings.substring(currentDisplayName, 0, 1) : '員'}">員</span>
+                    </a>
+                    <div th:if="${currentEmployeeId == null}"
+                         class="hero-avatar-circle"
+                         title="編輯個人頭像"
+                         th:data-avatar="${currentAvatarUrl ?: ''}"
+                         th:data-char="${currentDisplayName != null and !#strings.isEmpty(currentDisplayName) ? #strings.substring(currentDisplayName, 0, 1) : '管'}"
+                         onclick="HrmsCommon.openAvatarEditor({ currentUrl: this.dataset.avatar || null, fallbackChar: this.dataset.char, title: '編輯個人頭像' })">
+                        <img th:if="${currentAvatarUrl != null}" th:src="${currentAvatarUrl}" alt="頭像">
+                        <span th:if="${currentAvatarUrl == null}"
+                              th:text="${currentDisplayName != null and !#strings.isEmpty(currentDisplayName) ? #strings.substring(currentDisplayName, 0, 1) : '管'}">管</span>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="hero-user-title-row">
+                            <h2 th:text="${currentDisplayName ?: #authentication.name}">同仁姓名</h2>
+                            <span th:if="${selfEmployee != null}"
+                                  class="badge rounded-pill"
+                                  th:classappend="${selfEmployee.employmentStatusBadge}"
+                                  th:text="${selfEmployee.employmentStatusLabel}">正職</span>
+                            <span th:if="${currentRoleSummary != null}"
+                                  class="badge bg-theme-soft rounded-pill"
+                                  th:text="${currentRoleSummary}">一般職員</span>
+                        </div>
+                        <div class="hero-user-sub" th:if="${dashboardSummary.employeeNo != null}">
+                            <span th:text="${dashboardSummary.departmentName + ' · ' + dashboardSummary.positionName}">部門 · 職位</span>
+                            <span> ｜ 員工編號 </span>
+                            <span class="mono" th:text="${dashboardSummary.employeeNo}">20250210090000003</span>
+                        </div>
+                    </div>
                 </div>
             </div>
-            <div class="d-flex flex-wrap gap-2">
-                <a th:if="${currentEmployeeId != null}" th:href="@{/employee/profile}" class="btn btn-outline-primary btn-sm">
-                    <i class="bi bi-person-lines-fill me-1"></i>個人資料維護
-                </a>
-                <button type="button" class="btn btn-outline-secondary btn-sm"
-                        onclick="HrmsCommon.openChangePasswordModal()">
-                    <i class="bi bi-key me-1"></i>變更密碼
-                </button>
-                <a sec:authorize="hasAnyAuthority('EMPLOYEE_READ','EMPLOYEE_MANAGE')"
-                   th:href="@{/employee/employees}" class="btn btn-primary btn-sm">
-                    <i class="bi bi-people me-1"></i>員工資料管理
-                </a>
+
+            <div class="col-lg-7 hero-shortcuts-divider">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                    <span class="small fw-bold text-muted">
+                        <i class="bi bi-compass text-theme-primary me-1"></i>常用功能捷徑
+                    </span>
+                    <button type="button"
+                            class="btn btn-sm btn-outline-primary py-1 px-2"
+                            style="font-size: 0.78rem;"
+                            data-action="customizeShortcuts"
+                            onclick="openShortcutCustomizeModal()">
+                        <i class="bi bi-sliders2 me-1"></i>自訂捷徑
+                    </button>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2" id="quickShortcutsGrid">
+                    <a th:each="sc : ${availableShortcuts}"
+                       th:href="@{${sc.url}}"
+                       th:data-key="${sc.key}"
+                       th:data-default="${sc.defaultSelected}"
+                       th:title="${sc.description}"
+                       th:classappend="${!sc.defaultSelected ? 'd-none' : ''}"
+                       class="shortcut-card-col hero-shortcut-chip text-decoration-none">
+                        <span class="hero-shortcut-icon">
+                            <i class="bi" th:classappend="${sc.iconClass}"></i>
+                        </span>
+                        <span class="fw-semibold small" th:text="${sc.title}">功能名稱</span>
+                        <i class="bi bi-chevron-right text-muted" style="font-size: 0.72rem;"></i>
+                    </a>
+                </div>
+
+                <div id="emptyShortcutsNotice" class="small text-muted py-1 d-none">
+                    尚未釘選捷徑
+                </div>
             </div>
         </div>
     </div>
 
     <div class="row g-3 mb-4">
-        <div class="col-sm-6 col-xl-3">
-            <div class="hrms-card kpi-accent-terracotta h-100">
-                <div class="hrms-card-body">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <span class="text-muted small fw-semibold">在冊同仁人數</span>
-                        <span class="rounded-3 bg-theme-soft px-2 py-1"><i class="bi bi-people-fill"></i></span>
+        <div class="col-md-6">
+            <div class="glass-card quota-ring-card h-100" th:if="${hasTenureCard}">
+                <div class="quota-ring-main">
+                    <div class="quota-ring-info">
+                        <div class="quota-card-top">
+                            <span>在職年資</span>
+                        </div>
+                        <div class="quota-card-val">
+                            <span th:text="${tenureText}">2 年 9 個月</span>
+                        </div>
+                        <div class="quota-card-meta">
+                            <span>到職日期：</span>
+                            <span class="mono" th:text="${tenureHireDate}">2024-03-01</span>
+                        </div>
                     </div>
-                    <div class="h3 fw-bold mb-1" th:text="${dashboardSummary.activeEmployeeCount}">0</div>
-                    <div class="small text-muted">
-                        部門 <span class="fw-semibold" th:text="${dashboardSummary.activeDepartmentCount}">0</span> 個 ／
-                        職位 <span class="fw-semibold" th:text="${dashboardSummary.activePositionCount}">0</span> 項
+                    <div class="svg-ring-box" th:title="${'年度年資進度 ' + tenureMilestonePct + '%'}">
+                        <svg viewBox="0 0 36 36" class="donut-ring-svg">
+                            <circle class="donut-ring-track" cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.4"></circle>
+                            <circle class="donut-ring-seg" cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.4"
+                                    stroke-linecap="round"
+                                    stroke="#765382"
+                                    th:attr="stroke-dasharray=${tenureMilestonePct + ' ' + (100 - tenureMilestonePct)}"
+                                    stroke-dashoffset="25"></circle>
+                        </svg>
+                        <span class="svg-ring-text" th:text="${tenureMilestonePct + '%'}">75%</span>
                     </div>
+                </div>
+                <div class="quota-bar-track">
+                    <div class="quota-bar-fill"
+                         th:style="${'width:' + tenureMilestonePct + '%;background:#765382;'}"></div>
+                </div>
+            </div>
+
+            <div class="hrms-reserved-slot h-100" th:unless="${hasTenureCard}">
+                <div class="hrms-reserved-slot-inner">
+                    <i class="bi bi-award"></i>
+                    <div class="fw-bold small">在職年資</div>
                 </div>
             </div>
         </div>
 
-        <div class="col-sm-6 col-xl-3">
-            <div class="hrms-card kpi-accent-plum h-100">
-                <div class="hrms-card-body">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <span class="text-muted small fw-semibold">離職待審核 / 待辦生效</span>
-                        <span class="rounded-3 badge-soft-warning px-2 py-1"><i class="bi bi-door-open-fill"></i></span>
-                    </div>
-                    <div class="h3 fw-bold mb-1">
-                        <span th:text="${dashboardSummary.pendingResignationCount}">0</span>
-                        <small class="fs-6 text-muted fw-normal">/ <span th:text="${dashboardSummary.approvedResignationCount}">0</span> 件</small>
-                    </div>
-                    <a th:href="@{/employee/resignations}" class="small text-theme-primary text-decoration-none fw-medium">
-                        查看離職作業 <i class="bi bi-arrow-right"></i>
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-sm-6 col-xl-3">
-            <div class="hrms-card kpi-accent-teal h-100">
-                <div class="hrms-card-body">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <span class="text-muted small fw-semibold">直屬團隊人數</span>
-                        <span class="rounded-3 badge-soft-neutral px-2 py-1"><i class="bi bi-calendar2-check"></i></span>
-                    </div>
-                    <div class="h3 fw-bold mb-1" th:text="${dashboardSummary.directReportCount}">0</div>
-                    <div class="small text-muted">目前歸屬您管轄之團隊成員</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-sm-6 col-xl-3">
-            <div class="hrms-card kpi-accent-sage h-100">
-                <div class="hrms-card-body">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <span class="text-muted small fw-semibold">啟用中系統帳號</span>
-                        <span class="rounded-3 badge-soft-success px-2 py-1"><i class="bi bi-shield-check"></i></span>
-                    </div>
-                    <div class="h3 fw-bold mb-1" th:text="${dashboardSummary.activeUserAccountCount}">0</div>
-                    <div class="small text-muted">目前可正常登入系統之有效帳號</div>
+        <div class="col-md-6">
+            <div id="sharedShiftSlot"
+                 class="hrms-reserved-slot h-100"
+                 th:data-empid="${currentEmployeeId ?: ''}">
+                <div class="hrms-reserved-slot-inner">
+                    <i class="bi bi-clock-history"></i>
+                    <div class="fw-bold small">個人班別</div>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="row g-4 mb-4">
-        <div class="col-lg-7">
-            <div class="hrms-card h-100 d-flex flex-column">
-                <div class="hrms-card-header">
-                    <div>
-                        <i class="bi bi-calendar3 text-theme-primary me-2"></i>行事曆專區
+    <div class="quota-section-head">
+        <h3 class="quota-section-title">個人剩餘假別與可用天數（時數）</h3>
+        <div class="d-flex align-items-center gap-3">
+            <button type="button"
+                    id="toggleLeaveSummaryBtn"
+                    class="btn btn-sm btn-outline-secondary py-1 px-2"
+                    th:classappend="${leaveBalances == null or #lists.size(leaveBalances) <= 4 ? 'd-none' : ''}"
+                    aria-expanded="false"
+                    onclick="toggleLeaveSummaryExpand()">
+                <i class="bi bi-arrows-angle-expand me-1"></i>
+                <span id="toggleLeaveSummaryLabel">展開全部假別</span>
+            </button>
+            <a sec:authorize="hasAnyAuthority('ATTENDANCE_READ','LEAVE_APPLY')"
+               th:href="@{/attendance}"
+               class="link-subtle">出勤與請假明細 →</a>
+        </div>
+    </div>
+
+    <div id="sharedLeaveSummarySlot"
+         class="mb-4"
+         data-collapsed-limit="4"
+         th:data-empid="${currentEmployeeId ?: ''}">
+        <section id="sharedLeaveSummaryGrid"
+                 class="leave-visual-grid"
+                 th:if="${!#lists.isEmpty(leaveBalances)}">
+            <div class="glass-card quota-ring-card js-leave-summary-card"
+                 th:each="lb, iterStat : ${leaveBalances}"
+                 th:classappend="${iterStat.index >= 4 ? 'js-leave-extra-card d-none' : ''}">
+                <div class="quota-ring-main">
+                    <div class="quota-ring-info">
+                        <div class="quota-card-top">
+                            <span th:text="${lb.leaveName}">假別名稱</span>
+                            <span class="quota-paid-tag" th:if="${!#strings.isEmpty(lb.paidTag)}" th:text="${lb.paidTag}">支薪規則</span>
+                        </div>
+                        <div class="quota-card-val">
+                            <span th:text="${lb.remainingDaysText}">0 天</span>
+                            <small th:if="${lb.remainingHoursText != null and !#strings.isEmpty(lb.remainingHoursText)}"
+                                   th:text="${'（' + lb.remainingHoursText + '）'}">（0 小時）</small>
+                        </div>
+                        <div class="quota-card-meta" th:text="${lb.subtitle}">額度說明</div>
                     </div>
-                    <span class="badge badge-soft-neutral">共用整合區塊</span>
-                </div>
-                <div id="sharedCalendarSlot"
-                     class="hrms-card-body flex-grow-1 d-flex flex-column align-items-center justify-content-center text-center py-5"
-                     style="min-height: 320px; border: 1.5px dashed var(--hrms-border); margin: 1.15rem; border-radius: 16px; background: rgba(255, 255, 255, 0.42);">
-                    <div class="rounded-circle bg-theme-soft d-inline-flex align-items-center justify-content-center mb-3"
-                         style="width: 56px; height: 56px;">
-                        <i class="bi bi-calendar-week fs-4"></i>
+                    <div class="svg-ring-box" th:title="${'比例 ' + lb.remainingPercent + '%'}">
+                        <svg viewBox="0 0 36 36" class="donut-ring-svg">
+                            <circle class="donut-ring-track" cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.4"></circle>
+                            <circle class="donut-ring-seg" cx="18" cy="18" r="15.9155" fill="none" stroke-width="3.4"
+                                    stroke-linecap="round"
+                                    th:attr="stroke=${lb.ringColor},stroke-dasharray=${lb.remainingPercent + ' ' + (100 - lb.remainingPercent)}"
+                                    stroke-dashoffset="25"></circle>
+                        </svg>
+                        <span class="svg-ring-text" th:text="${lb.remainingPercent + '%'}">100%</span>
                     </div>
-                    <h3 class="h6 fw-bold mb-1">企業與個人行事曆預留區塊</h3>
-                    <p class="text-muted small mb-0" style="max-width: 380px;">
-                        此區塊已預留容器（<code>#sharedCalendarSlot</code>），供後續出勤班表、國定假日與跨模組行程統一串接掛載。
-                    </p>
                 </div>
+                <div class="quota-bar-track">
+                    <div class="quota-bar-fill"
+                         th:style="${'width:' + lb.remainingPercent + '%;background:' + lb.ringColor + ';'}"></div>
+                </div>
+            </div>
+        </section>
+
+        <div th:if="${#lists.isEmpty(leaveBalances)}"
+             class="hrms-reserved-slot py-4">
+            <div class="hrms-reserved-slot-inner">
+                <i class="bi bi-calendar2-check"></i>
+                <div class="fw-bold small">個人剩餘假別</div>
+            </div>
+        </div>
+    </div>
+
+    <section class="ref-home-main-grid">
+        <div id="sharedCalendarSlot"
+             class="hrms-reserved-slot hrms-reserved-slot-lg"
+             th:data-empid="${currentEmployeeId ?: ''}">
+            <div class="hrms-reserved-slot-inner">
+                <i class="bi bi-calendar3"></i>
+                <div class="fw-bold">行事曆專區</div>
             </div>
         </div>
 
-        <div class="col-lg-5">
-            <div class="hrms-card h-100 d-flex flex-column">
-                <div class="hrms-card-header">
-                    <div>
-                        <i class="bi bi-check2-square text-theme-primary me-2"></i>待辦事項與簽核提醒
-                    </div>
-                    <span class="badge bg-theme-soft" th:text="${#lists.size(systemTodos) + ' 項'}">0 項</span>
+        <div id="sharedTodoSlot"
+             class="hrms-reserved-slot hrms-reserved-slot-lg"
+             th:data-empid="${currentEmployeeId ?: ''}">
+            <div class="hrms-reserved-slot-inner">
+                <i class="bi bi-card-checklist"></i>
+                <div class="fw-bold">待辦事項專區</div>
+            </div>
+        </div>
+    </section>
+
+    <div class="modal fade" id="shortcutCustomizeModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">自訂常用功能捷徑</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="hrms-card-body flex-grow-1">
-                    <div th:each="item : ${systemTodos}" class="todo-item-row">
-                        <div>
-                            <div class="d-flex align-items-center gap-2 mb-1">
-                                <span class="badge"
-                                      th:classappend="${item.tone == 'danger' ? 'badge-soft-danger' : (item.tone == 'warning' ? 'badge-soft-warning' : 'badge-soft-info')}"
-                                      th:text="${item.tag}">提醒</span>
-                                <span class="fw-bold small todo-title" th:text="${item.title}">待辦事項</span>
+                <div class="modal-body" style="max-height: 420px; overflow-y: auto;">
+                    <div class="d-flex flex-column gap-2" id="shortcutOptionList">
+                        <label th:each="sc : ${availableShortcuts}"
+                               class="p-2 px-3 rounded-3 border bg-white d-flex align-items-start gap-3"
+                               style="cursor: pointer;">
+                            <input type="checkbox"
+                                   class="form-check-input mt-1 shortcut-opt-chk"
+                                   th:value="${sc.key}"
+                                   th:data-default="${sc.defaultSelected}">
+                            <div class="flex-grow-1">
+                                <div class="d-flex align-items-center justify-content-between">
+                                    <span class="fw-semibold small">
+                                        <i class="bi text-theme-primary me-1" th:classappend="${sc.iconClass}"></i>
+                                        <span th:text="${sc.title}">功能名稱</span>
+                                    </span>
+                                    <span class="badge badge-soft-neutral" style="font-size: 0.68rem;" th:text="${sc.category}">分類</span>
+                                </div>
+                                <div class="text-muted" style="font-size: 0.78rem;" th:text="${sc.description}">說明</div>
                             </div>
-                            <div class="small text-muted" th:text="${item.description}">說明</div>
-                        </div>
-                        <a th:href="@{${item.link}}" class="btn btn-sm btn-outline-primary flex-shrink-0">前往處理</a>
+                        </label>
                     </div>
-
-                    <div th:if="${#lists.isEmpty(systemTodos)}" class="text-center text-muted py-5 small">
-                        <i class="bi bi-clipboard2-check fs-3 d-block mb-2 opacity-50"></i>
-                        目前沒有待簽核或待處理的提醒事項。
+                </div>
+                <div class="modal-footer justify-content-between">
+                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                            data-action="resetShortcuts" onclick="resetDefaultShortcuts()">
+                        恢復預設
+                    </button>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-secondary" data-action="cancel" data-bs-dismiss="modal">取消</button>
+                        <button type="button" class="btn btn-sm btn-primary px-3"
+                                data-action="save" onclick="saveCustomShortcuts()">儲存變更</button>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="hrms-card">
-        <div class="hrms-card-header">
-            <span><i class="bi bi-compass text-theme-primary me-2"></i>常用功能捷徑</span>
-        </div>
-        <div class="hrms-card-body">
-            <div class="row g-3">
-                <div class="col-md-4" sec:authorize="hasAnyAuthority('DEPT_READ','DEPT_MANAGE','POSITION_READ','POSITION_MANAGE')">
-                    <div class="p-3 rounded-3 border h-100 bg-white bg-opacity-50">
-                        <div class="fw-bold mb-1"><i class="bi bi-diagram-3 text-theme-primary me-2"></i>組織與職位管理</div>
-                        <p class="small text-muted mb-2">維護企業部門結構與職位目錄，掌握各單位人力配置。</p>
-                        <div class="d-flex gap-2">
-                            <a th:href="@{/employee/departments}" class="btn btn-sm btn-outline-primary">部門管理</a>
-                            <a th:href="@{/employee/positions}" class="btn btn-sm btn-outline-primary">職位管理</a>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-4" sec:authorize="hasAnyAuthority('EMPLOYEE_READ','EMPLOYEE_MANAGE')">
-                    <div class="p-3 rounded-3 border h-100 bg-white bg-opacity-50">
-                        <div class="fw-bold mb-1"><i class="bi bi-people text-theme-primary me-2"></i>員工資料與職務異動</div>
-                        <p class="small text-muted mb-2">管理員工檔案、毫秒級自動配號、批次匯入與全公司異動紀錄。</p>
-                        <a th:href="@{/employee/employees}" class="btn btn-sm btn-outline-primary">前往員工名冊</a>
-                    </div>
-                </div>
-                <div class="col-md-4" th:if="${currentEmployeeId != null}">
-                    <div class="p-3 rounded-3 border h-100 bg-white bg-opacity-50">
-                        <div class="fw-bold mb-1"><i class="bi bi-person-vcard text-theme-primary me-2"></i>個人檔案與安全設定</div>
-                        <p class="small text-muted mb-2">更新個人頭像、聯絡電話、緊急聯絡人與登入密碼。</p>
-                        <div class="d-flex gap-2">
-                            <a th:href="@{/employee/profile}" class="btn btn-sm btn-outline-primary">個人資料</a>
-                            <a th:href="@{/employee/resignations}" class="btn btn-sm btn-outline-secondary">離職申請</a>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <script>
+        (() => {
+            const section = document.getElementById('customShortcutsSection');
+            if (!section) return;
+
+            const userId = section.dataset.userid || '0';
+            const storageKey = `hrms_home_shortcuts_${userId}`;
+            const cards = Array.from(document.querySelectorAll('.shortcut-card-col'));
+            const checks = Array.from(document.querySelectorAll('.shortcut-opt-chk'));
+            const emptyNotice = document.getElementById('emptyShortcutsNotice');
+            const modalEl = document.getElementById('shortcutCustomizeModal');
+
+            function getDefaultKeys() {
+                return cards.filter(c => c.dataset.default === 'true').map(c => c.dataset.key);
+            }
+
+            function getSelectedKeys() {
+                try {
+                    const raw = localStorage.getItem(storageKey);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (Array.isArray(parsed)) return parsed;
+                    }
+                } catch (e) {}
+                return getDefaultKeys();
+            }
+
+            function renderShortcuts() {
+                const activeSet = new Set(getSelectedKeys());
+                let visibleCount = 0;
+                cards.forEach(card => {
+                    const show = activeSet.has(card.dataset.key);
+                    card.classList.toggle('d-none', !show);
+                    if (show) visibleCount += 1;
+                });
+                if (emptyNotice) {
+                    emptyNotice.classList.toggle('d-none', visibleCount > 0);
+                }
+            }
+
+            window.openShortcutCustomizeModal = () => {
+                const activeSet = new Set(getSelectedKeys());
+                checks.forEach(chk => {
+                    chk.checked = activeSet.has(chk.value);
+                });
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            };
+
+            window.resetDefaultShortcuts = () => {
+                const defaults = new Set(getDefaultKeys());
+                checks.forEach(chk => {
+                    chk.checked = defaults.has(chk.value);
+                });
+            };
+
+            window.saveCustomShortcuts = () => {
+                const chosen = checks.filter(c => c.checked).map(c => c.value);
+                try {
+                    localStorage.setItem(storageKey, JSON.stringify(chosen));
+                } catch (e) {}
+                renderShortcuts();
+                bootstrap.Modal.getInstance(modalEl)?.hide();
+                if (window.HrmsCommon) {
+                    HrmsCommon.showToast('已更新常用功能捷徑');
+                }
+            };
+
+            renderShortcuts();
+        })();
+
+        window.syncLeaveSummaryToggleState = () => {
+            const slot = document.getElementById('sharedLeaveSummarySlot');
+            const btn = document.getElementById('toggleLeaveSummaryBtn');
+            if (!slot || !btn) return;
+            const limit = parseInt(slot.dataset.collapsedLimit || '4', 10);
+            const allCards = Array.from(slot.querySelectorAll('.js-leave-summary-card'));
+            const expanded = btn.getAttribute('aria-expanded') === 'true';
+
+            allCards.forEach((card, idx) => {
+                const isExtra = idx >= limit;
+                card.classList.toggle('js-leave-extra-card', isExtra);
+                card.classList.toggle('d-none', isExtra && !expanded);
+            });
+            btn.classList.toggle('d-none', allCards.length <= limit);
+        };
+
+        window.toggleLeaveSummaryExpand = () => {
+            const slot = document.getElementById('sharedLeaveSummarySlot');
+            const btn = document.getElementById('toggleLeaveSummaryBtn');
+            const label = document.getElementById('toggleLeaveSummaryLabel');
+            if (!slot || !btn) return;
+
+            const nextExpanded = btn.getAttribute('aria-expanded') !== 'true';
+            btn.setAttribute('aria-expanded', String(nextExpanded));
+            slot.querySelectorAll('.js-leave-extra-card').forEach(el => {
+                el.classList.toggle('d-none', !nextExpanded);
+            });
+            if (label) {
+                label.textContent = nextExpanded ? '收合部分假別' : '展開全部假別';
+            }
+        };
+    </script>
 </section>
 </body>
 </html>

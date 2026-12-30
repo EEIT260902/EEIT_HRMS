@@ -2,10 +2,10 @@
 <html lang="zh-Hant"
       xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
-      th:replace="~{common/layout :: layout('員工資料管理', ~{::section})}">
+      th:replace="~{common/layout :: layout(${empDirectoryTitle ?: '員工資料管理'}, ~{::section})}">
 <body>
 <section>
-    <div class="row g-3 mb-4">
+    <div class="row g-3 mb-4" sec:authorize="hasAuthority('HR_ANALYTICS_READ')">
         <div class="col-lg-4">
             <div class="hrms-card h-100">
                 <div class="hrms-card-body">
@@ -55,12 +55,13 @@
 
         <div class="col-lg-4">
             <div class="hrms-card h-100">
-                <div class="hrms-card-body d-flex align-items-center justify-content-between gap-3">
+                <div class="hrms-card-body d-flex align-items-center justify-content-between gap-3"
+                     th:with="regRatio=${analytics.workingRosterCount > 0 ? T(java.lang.Math).round(analytics.regularCount * 100.0 / analytics.workingRosterCount) : 0}">
                     <div>
-                        <div class="small fw-bold text-muted mb-1">門禁卡配發覆蓋率</div>
-                        <div class="h3 fw-bold mb-1" th:text="${analytics.cardCoveragePct + '%'}">0%</div>
+                        <div class="small fw-bold text-muted mb-1">在冊正職人員佔比</div>
+                        <div class="h3 fw-bold mb-1" th:text="${regRatio + '%'}">0%</div>
                         <div class="small text-muted">
-                            已綁定 <strong th:text="${analytics.cardBoundCount}">0</strong> ／ 在冊 <span th:text="${analytics.workingRosterCount}">0</span> 人
+                            正職 <strong th:text="${analytics.regularCount}">0</strong> ／ 在冊 <span th:text="${analytics.workingRosterCount}">0</span> 人
                         </div>
                         <div class="small text-muted mt-1" th:if="${analytics.separatedCount > 0}">
                             離職／退休歷史檔案：<span th:text="${analytics.separatedCount}">0</span> 筆
@@ -74,9 +75,9 @@
                                     stroke="var(--hrms-primary)" stroke-width="9"
                                     stroke-linecap="round"
                                     pathLength="100"
-                                    th:attr="stroke-dasharray=${analytics.cardCoveragePct + ' 100'}"></circle>
+                                    th:attr="stroke-dasharray=${regRatio + ' 100'}"></circle>
                         </svg>
-                        <i class="bi bi-credit-card-2-front text-theme-primary position-absolute fs-5"></i>
+                        <i class="bi bi-person-check text-theme-primary position-absolute fs-5"></i>
                     </div>
                 </div>
             </div>
@@ -114,7 +115,8 @@
                             th:classappend="${activeTab == 'employees' or activeTab == null ? 'active' : ''}"
                             id="tab-roster-btn" data-bs-toggle="pill" data-bs-target="#paneRoster"
                             type="button" role="tab">
-                        <i class="bi bi-people me-1"></i>員工名冊
+                        <i class="bi bi-people me-1"></i>
+                        <span th:text="${empViewMode == 'SELF' ? '個人任職資料' : (empViewMode == 'TEAM' ? '團隊成員名單' : '員工名冊')}">員工名冊</span>
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
@@ -122,7 +124,8 @@
                             th:classappend="${activeTab == 'org' ? 'active' : ''}"
                             id="tab-org-btn" data-bs-toggle="pill" data-bs-target="#paneOrg"
                             type="button" role="tab">
-                        <i class="bi bi-diagram-2 me-1"></i>組織與直屬彙報關係
+                        <i class="bi bi-diagram-2 me-1"></i>
+                        <span th:text="${empViewMode == 'SELF' ? '直屬主管與組織' : (empViewMode == 'TEAM' ? '團隊組織關係' : '組織與直屬主管')}">組織與直屬主管</span>
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
@@ -130,17 +133,20 @@
                             th:classappend="${activeTab == 'histories' ? 'active' : ''}"
                             id="tab-history-btn" data-bs-toggle="pill" data-bs-target="#paneHistories"
                             type="button" role="tab">
-                        <i class="bi bi-clock-history me-1"></i>全公司職務異動總表
+                        <i class="bi bi-clock-history me-1"></i>
+                        <span th:text="${empViewMode == 'SELF' ? '個人職務異動紀錄' : (empViewMode == 'TEAM' ? '團隊職務異動紀錄' : '職務異動總表')}">職務異動總表</span>
                     </button>
                 </li>
             </ul>
 
             <div class="d-flex flex-wrap gap-2" sec:authorize="hasAuthority('EMPLOYEE_MANAGE')">
                 <button type="button" class="btn btn-outline-primary btn-sm"
+                        data-action="importData"
                         data-bs-toggle="modal" data-bs-target="#csvImportModal">
-                    <i class="bi bi-file-earmark-spreadsheet me-1"></i>CSV 批次匯入
+                    <i class="bi bi-file-earmark-spreadsheet me-1"></i>批次匯入
                 </button>
-                <button type="button" class="btn btn-primary btn-sm" onclick="openCreateEmpModal()">
+                <button type="button" class="btn btn-primary btn-sm"
+                        data-action="create" onclick="openCreateModal()">
                     <i class="bi bi-person-plus me-1"></i>新增員工
                 </button>
             </div>
@@ -150,13 +156,13 @@
             <div class="tab-pane fade"
                  th:classappend="${activeTab == 'employees' or activeTab == null ? 'show active' : ''}"
                  id="paneRoster" role="tabpanel">
-                <div class="p-3 border-bottom bg-white bg-opacity-50">
+                <div th:if="${empViewMode != 'SELF'}" class="p-3 border-bottom bg-white bg-opacity-50">
                     <div class="row g-2 align-items-center">
                         <div class="col-md-4">
                             <div class="input-group input-group-sm">
                                 <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
                                 <input type="text" id="filterKeyword" class="form-control border-start-0"
-                                       placeholder="依員工姓名、編號或信箱搜尋..." oninput="applyEmployeeFilters()">
+                                       placeholder="搜尋姓名、編號或信箱..." oninput="applyEmployeeFilters()">
                             </div>
                         </div>
                         <div class="col-md-3">
@@ -189,7 +195,7 @@
                             <th>姓名 / 電子郵件</th>
                             <th>部門 / 職位</th>
                             <th>直屬主管</th>
-                            <th>門禁卡號</th>
+                            <th>聯絡電話</th>
                             <th>到職日期</th>
                             <th>狀態</th>
                             <th class="text-end">操作</th>
@@ -203,13 +209,24 @@
                             <td class="fw-semibold font-monospace small" th:text="${e.employeeNo}">EMP0001</td>
                             <td>
                                 <div class="emp-cell">
-                                    <span class="emp-avatar">
+                                    <span class="emp-avatar" role="button"
+                                          th:title="${currentEmployeeId != null and currentEmployeeId == e.employeeId ? '前往個人資料維護' : '點擊查看頭像'}"
+                                          th:data-self="${currentEmployeeId != null and currentEmployeeId == e.employeeId}"
+                                          th:data-name="${e.fullName}"
+                                          th:data-avatar="${e.avatarUrl ?: ''}"
+                                          onclick="onEmployeeAvatarClick(this)">
                                         <img th:if="${e.avatarUrl != null}" th:src="${e.avatarUrl}" alt="avatar">
                                         <span th:if="${e.avatarUrl == null}"
                                               th:text="${!#strings.isEmpty(e.fullName) ? #strings.substring(e.fullName, 0, 1) : '員'}">王</span>
                                     </span>
                                     <div>
-                                        <div class="fw-bold" th:text="${e.fullName}">王小明</div>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="fw-bold" th:text="${e.fullName}">王小明</span>
+                                            <span th:if="${e.gender != null}"
+                                                  class="badge badge-soft-neutral"
+                                                  style="font-size: 0.7rem;"
+                                                  th:text="${e.genderLabel}">男</span>
+                                        </div>
                                         <small class="text-muted" th:text="${e.email}">mail</small>
                                     </div>
                                 </div>
@@ -219,10 +236,7 @@
                                 <small class="text-muted" th:text="${e.positionName}">工程師</small>
                             </td>
                             <td th:text="${e.managerName ?: '-'}">-</td>
-                            <td>
-                                <code th:if="${e.cardUid != null}" th:text="${e.cardUid}">CARD</code>
-                                <span th:if="${e.cardUid == null}" class="text-muted small">未設定</span>
-                            </td>
+                            <td class="small font-monospace" th:text="${!#strings.isEmpty(e.phone) ? e.phone : '-'}">-</td>
                             <td th:text="${e.hireDate}">2025-01-01</td>
                             <td>
                                 <span class="badge"
@@ -230,27 +244,29 @@
                                       th:text="${e.employmentStatusLabel}">正職</span>
                             </td>
                             <td class="text-end text-nowrap">
-                                <button sec:authorize="hasAuthority('EMPLOYEE_MANAGE')"
-                                        type="button" class="btn btn-sm btn-outline-secondary me-1"
-                                        th:data-id="${e.employeeId}"
-                                        th:data-name="${e.fullName}"
-                                        th:data-avatar="${e.avatarUrl ?: ''}"
-                                        onclick="openEmpAvatarModal(this)" title="設定員工頭像">
-                                    <i class="bi bi-camera"></i>
-                                </button>
                                 <button type="button" class="btn btn-sm btn-outline-secondary me-1"
+                                        data-action="viewDetail"
                                         th:data-id="${e.employeeId}"
                                         th:data-no="${e.employeeNo}"
                                         th:data-name="${e.fullName}"
-                                        onclick="openHistoryModal(this)">
-                                    <i class="bi bi-clock-history"></i> 異動紀錄
+                                        onclick="viewDetail(this)">
+                                    <i class="bi bi-clock-history"></i> 明細
+                                </button>
+                                <button sec:authorize="hasAuthority('EMPLOYEE_MANAGE')"
+                                        th:if="${e.employmentStatus != 'TERMINATED' and e.employmentStatus != 'RETIRED'}"
+                                        type="button" class="btn btn-sm btn-outline-secondary me-1"
+                                        data-action="edit"
+                                        th:data-id="${e.employeeId}"
+                                        onclick="openEditModal(this.dataset.id, false)">
+                                    編輯
                                 </button>
                                 <button sec:authorize="hasAuthority('EMPLOYEE_MANAGE')"
                                         th:if="${e.employmentStatus != 'TERMINATED' and e.employmentStatus != 'RETIRED'}"
                                         type="button" class="btn btn-sm btn-outline-primary"
+                                        data-action="transferEmployee"
                                         th:data-id="${e.employeeId}"
-                                        onclick="openEditEmpModal(this.dataset.id)">
-                                    編輯 / 調動
+                                        onclick="transferEmployee(this.dataset.id)">
+                                    職務調動
                                 </button>
                             </td>
                         </tr>
@@ -265,67 +281,69 @@
             <div class="tab-pane fade"
                  th:classappend="${activeTab == 'org' ? 'show active' : ''}"
                  id="paneOrg" role="tabpanel">
-                <div class="table-responsive">
-                    <table class="table table-hrms">
-                        <thead>
-                        <tr>
-                            <th>同仁姓名</th>
-                            <th>所屬部門</th>
-                            <th>現任職位</th>
-                            <th>直屬彙報主管</th>
-                            <th>直屬管轄人數</th>
-                            <th>目前任職狀態</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <tr th:each="e : ${employees}">
-                            <td>
-                                <div class="emp-cell">
-                                    <span class="emp-avatar emp-avatar-sm">
-                                        <img th:if="${e.avatarUrl != null}" th:src="${e.avatarUrl}" alt="avatar">
-                                        <span th:if="${e.avatarUrl == null}"
-                                              th:text="${!#strings.isEmpty(e.fullName) ? #strings.substring(e.fullName, 0, 1) : '員'}">王</span>
-                                    </span>
-                                    <div>
-                                        <div class="fw-bold small" th:text="${e.fullName}">王小明</div>
-                                        <div class="text-muted font-monospace" style="font-size: 0.74rem;" th:text="${e.employeeNo}">EMP</div>
-                                    </div>
-                                </div>
-                            </td>
-                            <td th:text="${e.departmentName}">資訊部</td>
-                            <td th:text="${e.positionName}">工程師</td>
-                            <td>
-                                <span th:if="${e.managerName != null}" class="fw-medium">
-                                    <i class="bi bi-arrow-return-right text-theme-primary me-1"></i>
-                                    <span th:text="${e.managerName}">陳建宏</span>
-                                </span>
-                                <span th:if="${e.managerName == null}" class="text-muted small">最高層級 / 未指定</span>
-                            </td>
-                            <td>
-                                <span th:with="cnt=${analytics.directReportCountByEmpId[e.employeeId]}"
-                                      class="badge"
-                                      th:classappend="${cnt != null and cnt > 0 ? 'bg-theme-soft' : 'badge-soft-neutral'}"
-                                      th:text="${(cnt != null ? cnt : 0) + ' 位直屬部屬'}">0 位</span>
-                            </td>
-                            <td>
-                                <span class="badge"
-                                      th:classappend="${e.employmentStatusBadge}"
-                                      th:text="${e.employmentStatusLabel}">正職</span>
-                            </td>
-                        </tr>
-                        </tbody>
-                    </table>
+                <div class="org-chart-toolbar">
+                    <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+                        <div class="input-group input-group-sm" style="max-width: 360px;">
+                            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
+                            <input type="text" id="orgChartSearchInput" class="form-control border-start-0"
+                                   placeholder="搜尋姓名、編號、部門或職位..."
+                                   oninput="onOrgChartSearch()"
+                                   onkeydown="onOrgSearchKeyDown(event)">
+                            <button type="button" id="orgChartClearBtn"
+                                    class="btn btn-outline-secondary d-none"
+                                    title="清除查詢"
+                                    onclick="clearOrgChartSearch()">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+                        <span id="orgSearchMeta" class="small text-muted"></span>
+                        <button type="button" id="orgSearchNextBtn"
+                                class="btn btn-sm btn-outline-primary py-0 px-2 d-none"
+                                style="font-size: 0.76rem;"
+                                onclick="focusNextOrgMatch()">
+                            下一筆
+                        </button>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="expandAllOrgNodes()">
+                            <i class="bi bi-arrows-expand me-1"></i>全部展開
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="collapseAllOrgNodes()">
+                            <i class="bi bi-arrows-collapse me-1"></i>全部收合
+                        </button>
+                    </div>
+                </div>
+
+                <div id="orgSeedContainer" class="d-none" th:attr="data-viewmode=${empViewMode ?: 'HR'}">
+                    <div th:each="e : ${employees}"
+                         class="org-seed-item"
+                         th:data-id="${e.employeeId}"
+                         th:data-no="${e.employeeNo}"
+                         th:data-name="${e.fullName}"
+                         th:data-pos="${e.positionName ?: ''}"
+                         th:data-dept="${e.departmentName ?: ''}"
+                         th:data-mgrid="${e.managerId ?: ''}"
+                         th:data-mgrname="${e.managerName ?: ''}"
+                         th:data-avatar="${e.avatarUrl ?: ''}"
+                         th:data-status="${e.employmentStatus ?: ''}"
+                         th:data-directcnt="${analytics.directReportCountByEmpId[e.employeeId] ?: 0}"
+                         th:data-self="${currentEmployeeId != null and currentEmployeeId == e.employeeId}">
+                    </div>
+                </div>
+
+                <div id="orgChartViewport" class="org-chart-viewport">
+                    <div id="orgTreeCanvas" class="org-tree-canvas"></div>
                 </div>
             </div>
 
             <div class="tab-pane fade"
                  th:classappend="${activeTab == 'histories' ? 'show active' : ''}"
                  id="paneHistories" role="tabpanel">
-                <div class="p-3 border-bottom bg-white bg-opacity-50 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div th:if="${empViewMode != 'SELF'}" class="p-3 border-bottom bg-white bg-opacity-50 d-flex flex-wrap align-items-center justify-content-between gap-2">
                     <div class="input-group input-group-sm" style="max-width: 340px;">
                         <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
                         <input type="text" id="filterHistoryKeyword" class="form-control border-start-0"
-                               placeholder="搜尋姓名、工號、部門或異動事由..." oninput="applyHistoryFilter()">
+                               placeholder="搜尋姓名、編號、部門或事由..." oninput="applyHistoryFilter()">
                     </div>
                     <span class="small text-muted">
                         共 <strong id="visibleHistoryCount" th:text="${#lists.size(companyHistories)}">0</strong> 筆異動紀錄
@@ -411,23 +429,34 @@
                 <div class="modal-body">
                     <input type="hidden" id="empId">
                     <div class="row g-3">
-                        <div class="col-md-5">
-                            <label class="form-label small fw-semibold">
-                                員工編號（部門代碼＋毫秒時間戳）
-                            </label>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">員工編號</label>
                             <div class="input-group">
-                                <input type="text" id="empNo" class="form-control font-monospace" maxlength="30"
-                                       placeholder="依所屬部門自動配號，亦可手動修改">
+                                <input type="text" id="empNo" class="form-control font-monospace bg-light" maxlength="30"
+                                       readonly placeholder="系統自動配號">
                                 <button type="button" id="refreshEmpNoBtn" class="btn btn-outline-secondary"
-                                        title="依目前部門與當下毫秒時間重新產生編號"
+                                        title="重新配號"
                                         onclick="refreshPreviewEmployeeNo(true)">
                                     <i class="bi bi-arrow-clockwise"></i>
                                 </button>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <label class="form-label small fw-semibold">姓名 <span class="text-danger">*</span></label>
                             <input type="text" id="empName" class="form-control" maxlength="100" required>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold d-block">性別 <span class="text-danger">*</span></label>
+                            <div class="d-flex align-items-center gap-3 pt-2">
+                                <div class="form-check mb-0">
+                                    <input class="form-check-input" type="radio" name="empGender" id="empGenderMale" value="MALE" checked>
+                                    <label class="form-check-label small" for="empGenderMale">男</label>
+                                </div>
+                                <div class="form-check mb-0">
+                                    <input class="form-check-input" type="radio" name="empGender" id="empGenderFemale" value="FEMALE">
+                                    <label class="form-check-label small" for="empGenderFemale">女</label>
+                                </div>
+                            </div>
                         </div>
                         <div class="col-md-3">
                             <label class="form-label small fw-semibold">在職 / 聘僱狀態 <span class="text-danger">*</span></label>
@@ -440,7 +469,7 @@
                         </div>
 
                         <div class="col-md-6">
-                            <label class="form-label small fw-semibold">公司電子郵件 <span class="text-danger">*</span></label>
+                            <label class="form-label small fw-semibold">電子郵件 <span class="text-danger">*</span></label>
                             <input type="email" id="empEmail" class="form-control" maxlength="254" required>
                         </div>
                         <div class="col-md-3">
@@ -448,13 +477,13 @@
                             <input type="text" id="empPhone" class="form-control" maxlength="30">
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label small fw-semibold">到職 / 預計報到日 <span class="text-danger">*</span></label>
+                            <label class="form-label small fw-semibold">到職日期 <span class="text-danger">*</span></label>
                             <input type="date" id="empHireDate" class="form-control" required>
                         </div>
 
                         <div class="col-md-4">
                             <label class="form-label small fw-semibold">所屬部門 <span class="text-danger">*</span></label>
-                            <select id="empDeptId" class="form-select" required onchange="onEmpDepartmentChanged()">
+                            <select id="empDeptId" class="form-select" required>
                                 <option value="">請選擇部門</option>
                                 <option th:each="d : ${activeDepartments}"
                                         th:value="${d.departmentId}"
@@ -473,26 +502,28 @@
                         <div class="col-md-4">
                             <label class="form-label small fw-semibold">直屬主管</label>
                             <select id="empMgrId" class="form-select">
-                                <option value="">（無直屬主管）</option>
+                                <option value="">無</option>
                                 <option th:each="m : ${activeManagers}"
                                         th:value="${m.employeeId}"
                                         th:text="${m.employeeNo + ' - ' + m.fullName}"></option>
                             </select>
                         </div>
 
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold">門禁卡號</label>
-                            <input type="text" id="empCardUid" class="form-control" maxlength="50" placeholder="選填">
+                        <div id="editOrgLockNotice" class="col-12 d-none">
+                            <div class="small text-muted px-2 py-1 rounded-2" style="background: var(--hrms-surface-alt);">
+                                <i class="bi bi-info-circle me-1"></i>部門、職位與主管變更請由列表「職務調動」辦理。
+                            </div>
                         </div>
-                        <div class="col-md-3">
+
+                        <div class="col-md-4">
                             <label class="form-label small fw-semibold">緊急聯絡人</label>
                             <input type="text" id="empEmgName" class="form-control" maxlength="100">
                         </div>
-                        <div class="col-md-2">
+                        <div class="col-md-4">
                             <label class="form-label small fw-semibold">關係</label>
                             <input type="text" id="empEmgRel" class="form-control" maxlength="30">
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <label class="form-label small fw-semibold">緊急聯絡電話</label>
                             <input type="text" id="empEmgPhone" class="form-control" maxlength="30">
                         </div>
@@ -500,7 +531,7 @@
                         <div id="transferMetaSection" class="col-12 d-none">
                             <div class="p-3 rounded-3 border bg-light">
                                 <div class="fw-semibold small text-theme-primary mb-2">
-                                    <i class="bi bi-arrow-left-right me-1"></i>職務異動資訊（變更部門、職位或直屬主管時自動記錄歷程）
+                                    <i class="bi bi-arrow-left-right me-1"></i>職務異動資訊
                                 </div>
                                 <div class="row g-2">
                                     <div class="col-md-4">
@@ -525,30 +556,24 @@
 
                         <div id="createAccountSection" class="col-12">
                             <div class="p-3 rounded-3 border bg-light">
-                                <div class="form-check form-switch mb-2">
+                                <div class="form-check form-switch mb-1">
                                     <input class="form-check-input" type="checkbox" id="empCreateAccount" checked
                                            onchange="document.getElementById('initialAccountFields').classList.toggle('d-none', !this.checked)">
                                     <label class="form-check-label small fw-semibold" for="empCreateAccount">
-                                        同步開通系統登入帳號（預設套用一般員工角色）
+                                        同步開通系統登入帳號
                                     </label>
                                 </div>
-                                <div id="initialAccountFields" class="row g-2">
-                                    <div class="col-md-6">
-                                        <input type="text" id="empInitUsername" class="form-control form-control-sm"
-                                               maxlength="50" placeholder="登入帳號（留空則預設為小寫員工編號）">
-                                    </div>
-                                    <div class="col-md-6">
-                                        <input type="text" id="empInitPassword" class="form-control form-control-sm"
-                                               maxlength="100" value="Password@123" placeholder="初始密碼">
-                                    </div>
+                                <div id="initialAccountFields" class="small text-muted ps-1">
+                                    <i class="bi bi-envelope-check text-theme-primary me-1"></i>
+                                    帳號為<strong>員工編號</strong>，隨機初始密碼將寄送至電子郵件。
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
-                    <button type="submit" class="btn btn-primary">儲存資料</button>
+                    <button type="button" class="btn btn-light" data-action="cancel" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" id="empSubmitBtn" class="btn btn-primary" data-action="save">儲存</button>
                 </div>
             </form>
         </div>
@@ -568,8 +593,7 @@
                     <div class="p-3 rounded-3 mb-3 d-flex align-items-center justify-content-between gap-2"
                          style="background: var(--hrms-surface-alt);">
                         <div class="small">
-                            <div class="fw-bold">標準匯入範本（UTF-8）</div>
-                            <div class="text-muted">若 <code>employeeNo</code> 欄位留空，系統將自動以「部門代碼＋毫秒時間」配號。</div>
+                            <div class="fw-bold">標準匯入範本</div>
                         </div>
                         <a th:href="@{/api/employee/employees/import-template}"
                            class="btn btn-sm btn-outline-primary flex-shrink-0">
@@ -585,13 +609,13 @@
                     <div class="form-check form-switch">
                         <input class="form-check-input" type="checkbox" id="csvCreateAccounts" checked>
                         <label class="form-check-label small fw-semibold" for="csvCreateAccounts">
-                            同步為匯入人員建立一般員工登入帳號（初始密碼 <code>Password@123</code>）
+                            同步建立登入帳號
                         </label>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
-                    <button type="submit" class="btn btn-primary">開始批次匯入</button>
+                    <button type="button" class="btn btn-light" data-action="cancel" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary" data-action="importData">確認批次匯入</button>
                 </div>
             </form>
         </div>
@@ -647,24 +671,14 @@
             if (isEdit && !force) return;
             if (!force && empNoManuallyEdited) return;
 
-            const deptId = document.getElementById('empDeptId').value;
-            const url = deptId
-                ? `/api/employee/employees/preview-no?departmentId=${encodeURIComponent(deptId)}`
-                : '/api/employee/employees/preview-no';
             try {
-                const res = await HrmsCommon.apiFetch(url);
+                const res = await HrmsCommon.apiFetch('/api/employee/employees/preview-no');
                 if (res.data && res.data.employeeNo) {
                     document.getElementById('empNo').value = res.data.employeeNo;
                     empNoManuallyEdited = false;
                 }
             } catch (err) {
                 if (force) HrmsCommon.showToast(err.message, 'danger');
-            }
-        }
-
-        function onEmpDepartmentChanged() {
-            if (!document.getElementById('empId').value) {
-                refreshPreviewEmployeeNo(false);
             }
         }
 
@@ -696,37 +710,362 @@
             document.getElementById('visibleHistoryCount').textContent = count;
         }
 
-        function openEmpAvatarModal(btn) {
-            const id = btn.dataset.id;
-            const name = btn.dataset.name || '員';
-            const avatar = btn.dataset.avatar || null;
-            HrmsCommon.openAvatarEditor({
-                uploadUrl: `/api/employee/employees/${id}/avatar`,
-                deleteUrl: `/api/employee/employees/${id}/avatar`,
-                currentUrl: avatar,
-                fallbackChar: name.slice(0, 1),
-                title: `編輯員工頭像 - ${name}`
+        function onEmployeeAvatarClick(el) {
+            const isSelf = el.dataset.self === 'true';
+            const name = el.dataset.name || '員';
+            const avatar = el.dataset.avatar || null;
+            if (isSelf) {
+                window.location.href = '/employee/profile';
+            } else {
+                HrmsCommon.openAvatarViewer({
+                    url: avatar,
+                    name: name,
+                    fallbackChar: name.slice(0, 1)
+                });
+            }
+        }
+
+        let orgTreeState = {
+            nodeMap: new Map(),
+            matches: [],
+            matchIndex: 0
+        };
+
+        function escapeOrgHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function initOrgChart() {
+            const seedBox = document.getElementById('orgSeedContainer');
+            const canvas = document.getElementById('orgTreeCanvas');
+            if (!seedBox || !canvas) return;
+
+            const rawSeeds = Array.from(seedBox.querySelectorAll('.org-seed-item')).map(el => ({
+                id: String(el.dataset.id || ''),
+                no: el.dataset.no || '',
+                name: el.dataset.name || '同仁',
+                pos: el.dataset.pos || '-',
+                dept: el.dataset.dept || '-',
+                mgrId: el.dataset.mgrid ? String(el.dataset.mgrid) : '',
+                mgrName: el.dataset.mgrname || '',
+                avatar: el.dataset.avatar || '',
+                status: el.dataset.status || 'ACTIVE',
+                directCnt: parseInt(el.dataset.directcnt || '0', 10),
+                isSelf: el.dataset.self === 'true',
+                children: []
+            }));
+
+            const activeSeeds = rawSeeds.filter(n => n.status !== 'TERMINATED' && n.status !== 'RETIRED');
+            const workingNodes = activeSeeds.length > 0 ? activeSeeds : rawSeeds;
+
+            if (workingNodes.length === 0) {
+                canvas.innerHTML = '<div class="text-center text-muted py-5 small">目前尚無在職組織架構資料</div>';
+                return;
+            }
+
+            const nodeMap = new Map();
+            workingNodes.forEach(n => nodeMap.set(n.id, n));
+            orgTreeState.nodeMap = nodeMap;
+
+            const roots = [];
+            workingNodes.forEach(n => {
+                if (n.mgrId && n.mgrId !== n.id && nodeMap.has(n.mgrId)) {
+                    nodeMap.get(n.mgrId).children.push(n);
+                } else {
+                    roots.push(n);
+                }
+            });
+
+            const viewMode = seedBox.dataset.viewmode || 'HR';
+            if (viewMode === 'SELF' && roots.length === 1 && roots[0].mgrName) {
+                const selfNode = roots[0];
+                const virtualMgr = {
+                    id: 'virtual_mgr',
+                    no: '直屬彙報主管',
+                    name: selfNode.mgrName,
+                    pos: '直屬主管',
+                    dept: selfNode.dept,
+                    mgrId: '',
+                    mgrName: '',
+                    avatar: '',
+                    directCnt: 1,
+                    isSelf: false,
+                    isVirtual: true,
+                    children: [selfNode]
+                };
+                canvas.innerHTML = `<ul class="org-tree-ul org-tree-root">${renderOrgBranchHtml(virtualMgr)}</ul>`;
+                return;
+            }
+
+            canvas.innerHTML = `<ul class="org-tree-ul org-tree-root">${roots.map(r => renderOrgBranchHtml(r)).join('')}</ul>`;
+        }
+
+        function renderOrgBranchHtml(node) {
+            const hasChildren = node.children && node.children.length > 0;
+            const initial = (node.name || '員').slice(0, 1);
+            const avatarInner = node.avatar
+                ? `<img src="${escapeOrgHtml(node.avatar)}" alt="avatar">`
+                : `<span>${escapeOrgHtml(initial)}</span>`;
+
+            const reportCount = Math.max(node.directCnt || 0, hasChildren ? node.children.length : 0);
+            const reportBadgeHtml = `<span class="org-node-report-pill${reportCount > 0 ? ' has-reports' : ''}">直屬 ${reportCount} 人</span>`;
+
+            const toggleBtnHtml = hasChildren
+                ? `<button type="button" class="org-node-toggle"
+                           onclick="toggleOrgBranch('${escapeOrgHtml(node.id)}', event)"
+                           title="展開／收合直屬團隊">
+                       <i class="bi bi-chevron-up"></i>
+                       <span>${node.children.length}</span>
+                   </button>`
+                : '';
+
+            const avatarAttr = node.isVirtual
+                ? ''
+                : `role="button"
+                   title="${node.isSelf ? '前往個人資料維護' : '點擊查看頭像'}"
+                   data-self="${node.isSelf}"
+                   data-name="${escapeOrgHtml(node.name)}"
+                   data-avatar="${escapeOrgHtml(node.avatar)}"
+                   onclick="onEmployeeAvatarClick(this)"`;
+
+            const searchText = `${node.name} ${node.no} ${node.dept} ${node.pos}`.toLowerCase();
+
+            return `
+                <li class="org-tree-li" id="org-li-${escapeOrgHtml(node.id)}" data-nodeid="${escapeOrgHtml(node.id)}">
+                    <div class="org-node-card${node.isSelf ? ' is-self-node' : ''}${node.isVirtual ? ' is-virtual-node' : ''}"
+                         id="org-card-${escapeOrgHtml(node.id)}"
+                         data-nodeid="${escapeOrgHtml(node.id)}"
+                         data-search="${escapeOrgHtml(searchText)}">
+                        <div class="org-node-top">
+                            <span class="emp-avatar org-node-avatar" ${avatarAttr}>
+                                ${avatarInner}
+                            </span>
+                            <div class="min-w-0 flex-grow-1 text-start">
+                                <div class="org-node-name text-truncate" title="${escapeOrgHtml(node.name)}">${escapeOrgHtml(node.name)}</div>
+                                <div class="org-node-no mono text-truncate">${escapeOrgHtml(node.no)}</div>
+                            </div>
+                        </div>
+                        <div class="org-node-meta">
+                            <span class="org-node-pos text-truncate" title="${escapeOrgHtml(node.pos)}">${escapeOrgHtml(node.pos)}</span>
+                            <span class="org-node-dept text-truncate" title="${escapeOrgHtml(node.dept)}">${escapeOrgHtml(node.dept)}</span>
+                        </div>
+                        <div class="org-node-foot">
+                            ${reportBadgeHtml}
+                            ${node.isSelf ? '<span class="badge bg-theme-soft" style="font-size:0.68rem;">本人</span>' : ''}
+                        </div>
+                        ${toggleBtnHtml}
+                    </div>
+                    ${hasChildren ? `<ul class="org-tree-ul">${node.children.map(c => renderOrgBranchHtml(c)).join('')}</ul>` : ''}
+                </li>
+            `;
+        }
+
+        function toggleOrgBranch(nodeId, ev) {
+            if (ev) ev.stopPropagation();
+            const li = document.getElementById(`org-li-${nodeId}`);
+            if (!li) return;
+            const collapsed = li.classList.toggle('is-collapsed');
+            const icon = li.querySelector(':scope > .org-node-card .org-node-toggle i');
+            if (icon) {
+                icon.className = collapsed ? 'bi bi-chevron-down' : 'bi bi-chevron-up';
+            }
+        }
+
+        function expandAllOrgNodes() {
+            document.querySelectorAll('#orgTreeCanvas .org-tree-li.is-collapsed').forEach(li => {
+                li.classList.remove('is-collapsed');
+                const icon = li.querySelector(':scope > .org-node-card .org-node-toggle i');
+                if (icon) icon.className = 'bi bi-chevron-up';
             });
         }
 
-        function openCreateEmpModal() {
+        function collapseAllOrgNodes() {
+            document.querySelectorAll('#orgTreeCanvas .org-tree-root > .org-tree-li .org-tree-li').forEach(li => {
+                if (li.querySelector(':scope > .org-tree-ul')) {
+                    li.classList.add('is-collapsed');
+                    const icon = li.querySelector(':scope > .org-node-card .org-node-toggle i');
+                    if (icon) icon.className = 'bi bi-chevron-down';
+                }
+            });
+            document.querySelectorAll('#orgTreeCanvas .org-tree-root > .org-tree-li').forEach(rootLi => {
+                if (rootLi.querySelector(':scope > .org-tree-ul')) {
+                    rootLi.classList.add('is-collapsed');
+                    const icon = rootLi.querySelector(':scope > .org-node-card .org-node-toggle i');
+                    if (icon) icon.className = 'bi bi-chevron-down';
+                }
+            });
+        }
+
+        function expandAncestorPath(nodeId) {
+            let current = orgTreeState.nodeMap.get(String(nodeId));
+            const visited = new Set();
+            while (current && current.mgrId && !visited.has(current.mgrId)) {
+                visited.add(current.mgrId);
+                const parentLi = document.getElementById(`org-li-${current.mgrId}`);
+                if (parentLi && parentLi.classList.contains('is-collapsed')) {
+                    parentLi.classList.remove('is-collapsed');
+                    const icon = parentLi.querySelector(':scope > .org-node-card .org-node-toggle i');
+                    if (icon) icon.className = 'bi bi-chevron-up';
+                }
+                current = orgTreeState.nodeMap.get(current.mgrId);
+            }
+        }
+
+        function onOrgChartSearch() {
+            const input = document.getElementById('orgChartSearchInput');
+            const clearBtn = document.getElementById('orgChartClearBtn');
+            const metaEl = document.getElementById('orgSearchMeta');
+            const nextBtn = document.getElementById('orgSearchNextBtn');
+            if (!input) return;
+
+            const kw = input.value.trim().toLowerCase();
+            clearBtn?.classList.toggle('d-none', !kw);
+
+            const cards = Array.from(document.querySelectorAll('#orgTreeCanvas .org-node-card'));
+            cards.forEach(c => c.classList.remove('is-org-match', 'is-org-focus', 'is-org-dimmed'));
+
+            if (!kw) {
+                orgTreeState.matches = [];
+                orgTreeState.matchIndex = 0;
+                if (metaEl) metaEl.textContent = '';
+                nextBtn?.classList.add('d-none');
+                return;
+            }
+
+            const matchedCards = [];
+            cards.forEach(card => {
+                if (card.classList.contains('is-virtual-node')) return;
+                const haystack = (card.dataset.search || '').toLowerCase();
+                if (haystack.includes(kw)) {
+                    matchedCards.push(card);
+                    card.classList.add('is-org-match');
+                    expandAncestorPath(card.dataset.nodeid);
+                } else {
+                    card.classList.add('is-org-dimmed');
+                }
+            });
+
+            orgTreeState.matches = matchedCards;
+            orgTreeState.matchIndex = 0;
+
+            if (matchedCards.length === 0) {
+                if (metaEl) metaEl.textContent = '查無符合的組織節點';
+                nextBtn?.classList.add('d-none');
+                return;
+            }
+
+            nextBtn?.classList.toggle('d-none', matchedCards.length <= 1);
+            focusOrgMatchAt(0);
+        }
+
+        function focusOrgMatchAt(index) {
+            const list = orgTreeState.matches || [];
+            if (!list.length) return;
+            const safeIdx = ((index % list.length) + list.length) % list.length;
+            orgTreeState.matchIndex = safeIdx;
+
+            list.forEach(c => c.classList.remove('is-org-focus'));
+            const target = list[safeIdx];
+            expandAncestorPath(target.dataset.nodeid);
+            target.classList.add('is-org-focus');
+
+            const metaEl = document.getElementById('orgSearchMeta');
+            if (metaEl) {
+                metaEl.textContent = list.length > 1
+                    ? `符合 ${list.length} 筆（目前第 ${safeIdx + 1} 筆）`
+                    : '已定位 1 筆符合節點';
+            }
+
+            target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+        }
+
+        function focusNextOrgMatch() {
+            if (!orgTreeState.matches.length) return;
+            focusOrgMatchAt(orgTreeState.matchIndex + 1);
+        }
+
+        function onOrgSearchKeyDown(ev) {
+            if (ev.key === 'Enter') {
+                ev.preventDefault();
+                focusNextOrgMatch();
+            } else if (ev.key === 'Escape') {
+                clearOrgChartSearch();
+            }
+        }
+
+        function clearOrgChartSearch() {
+            const input = document.getElementById('orgChartSearchInput');
+            if (input) input.value = '';
+            onOrgChartSearch();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initOrgChart();
+            document.getElementById('tab-org-btn')?.addEventListener('shown.bs.tab', () => {
+                if (orgTreeState.matches.length > 0) {
+                    focusOrgMatchAt(orgTreeState.matchIndex);
+                }
+            });
+        });
+
+        function applyModalFieldLocks({ mode, isPendingOnboard = false }) {
+            const isCreate = mode === 'CREATE';
+            const isEditBasic = mode === 'EDIT';
+            const isTransfer = mode === 'TRANSFER';
+
+            const setReadOnly = (id, locked) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.readOnly = locked;
+                el.classList.toggle('bg-light', locked);
+            };
+
+            setReadOnly('empNo', true);
+
+            const lockHireDate = !isCreate && !(isEditBasic && isPendingOnboard);
+            setReadOnly('empHireDate', lockHireDate);
+
+            setReadOnly('empName', isTransfer);
+            setReadOnly('empEmail', isTransfer);
+            setReadOnly('empPhone', isTransfer);
+            setReadOnly('empEmgName', isTransfer);
+            setReadOnly('empEmgRel', isTransfer);
+            setReadOnly('empEmgPhone', isTransfer);
+            document.getElementById('empGenderMale').disabled = isTransfer;
+            document.getElementById('empGenderFemale').disabled = isTransfer;
+
+            document.getElementById('empDeptId').disabled = isEditBasic;
+            document.getElementById('empPosId').disabled = isEditBasic;
+            document.getElementById('empMgrId').disabled = isEditBasic;
+            document.getElementById('editOrgLockNotice').classList.toggle('d-none', !isEditBasic);
+        }
+
+        function openCreateModal() {
             const form = document.getElementById('empForm');
             form.reset();
             form.classList.remove('was-validated');
             empNoManuallyEdited = false;
             document.getElementById('empId').value = '';
+            document.getElementById('empGenderMale').checked = true;
             document.getElementById('empStatus').value = 'ACTIVE';
             document.getElementById('empHireDate').value = new Date().toISOString().slice(0, 10);
+            applyModalFieldLocks({ mode: 'CREATE' });
             document.getElementById('refreshEmpNoBtn').classList.remove('d-none');
             document.getElementById('transferMetaSection').classList.add('d-none');
             document.getElementById('createAccountSection').classList.remove('d-none');
             document.getElementById('initialAccountFields').classList.remove('d-none');
-            document.getElementById('empModalTitle').textContent = '新增員工資料';
+            document.getElementById('empModalTitle').textContent = '新增員工';
+            document.getElementById('empSubmitBtn').textContent = '儲存';
             refreshPreviewEmployeeNo(true);
             empModal.show();
         }
+        const openCreateEmpModal = openCreateModal;
 
-        async function openEditEmpModal(id) {
+        async function openEditModal(id, focusTransfer = false) {
             try {
                 const res = await HrmsCommon.apiFetch(`/api/employee/employees/${id}`);
                 const e = res.data;
@@ -735,6 +1074,11 @@
                 document.getElementById('empId').value = e.employeeId;
                 document.getElementById('empNo').value = e.employeeNo;
                 document.getElementById('empName').value = e.fullName;
+                if (e.gender === 'FEMALE') {
+                    document.getElementById('empGenderFemale').checked = true;
+                } else {
+                    document.getElementById('empGenderMale').checked = true;
+                }
                 document.getElementById('empStatus').value = e.employmentStatus;
                 document.getElementById('empEmail').value = e.email;
                 document.getElementById('empPhone').value = e.phone || '';
@@ -742,21 +1086,32 @@
                 document.getElementById('empDeptId').value = e.departmentId || '';
                 document.getElementById('empPosId').value = e.positionId || '';
                 document.getElementById('empMgrId').value = e.managerId || '';
-                document.getElementById('empCardUid').value = e.cardUid || '';
                 document.getElementById('empEmgName').value = e.emergencyContactName || '';
                 document.getElementById('empEmgRel').value = e.emergencyContactRelation || '';
                 document.getElementById('empEmgPhone').value = e.emergencyContactPhone || '';
                 document.getElementById('empEffectiveDate').value = new Date().toISOString().slice(0, 10);
                 document.getElementById('empChangeReason').value = '';
 
+                applyModalFieldLocks({
+                    mode: focusTransfer ? 'TRANSFER' : 'EDIT',
+                    isPendingOnboard: e.employmentStatus === 'PENDING_ONBOARD'
+                });
                 document.getElementById('refreshEmpNoBtn').classList.add('d-none');
-                document.getElementById('transferMetaSection').classList.remove('d-none');
+                document.getElementById('transferMetaSection').classList.toggle('d-none', !focusTransfer);
                 document.getElementById('createAccountSection').classList.add('d-none');
-                document.getElementById('empModalTitle').textContent = `編輯員工資料 (${e.employeeNo} ${e.fullName})`;
+                document.getElementById('empModalTitle').textContent = focusTransfer
+                    ? `職務調動 (${e.employeeNo} ${e.fullName})`
+                    : `編輯員工資料 (${e.employeeNo} ${e.fullName})`;
+                document.getElementById('empSubmitBtn').textContent = focusTransfer ? '確認職務調動' : '儲存變更';
                 empModal.show();
             } catch (err) {
                 HrmsCommon.showToast(err.message, 'danger');
             }
+        }
+        const openEditEmpModal = openEditModal;
+
+        function transferEmployee(id) {
+            openEditModal(id, true);
         }
 
         document.getElementById('empForm').addEventListener('submit', async (ev) => {
@@ -765,9 +1120,11 @@
 
             const id = document.getElementById('empId').value;
             const mgrVal = document.getElementById('empMgrId').value;
+            const selectedGender = document.querySelector('input[name="empGender"]:checked');
             const payload = {
                 employeeNo: document.getElementById('empNo').value.trim(),
                 fullName: document.getElementById('empName').value.trim(),
+                gender: selectedGender ? selectedGender.value : 'MALE',
                 employmentStatus: document.getElementById('empStatus').value,
                 email: document.getElementById('empEmail').value.trim(),
                 phone: document.getElementById('empPhone').value.trim(),
@@ -775,7 +1132,7 @@
                 departmentId: Number(document.getElementById('empDeptId').value),
                 positionId: Number(document.getElementById('empPosId').value),
                 managerId: mgrVal ? Number(mgrVal) : null,
-                cardUid: document.getElementById('empCardUid').value.trim(),
+                cardUid: null,
                 emergencyContactName: document.getElementById('empEmgName').value.trim(),
                 emergencyContactRelation: document.getElementById('empEmgRel').value.trim(),
                 emergencyContactPhone: document.getElementById('empEmgPhone').value.trim(),
@@ -783,21 +1140,14 @@
                 effectiveDate: document.getElementById('empEffectiveDate').value || null,
                 changeReason: document.getElementById('empChangeReason').value.trim(),
                 createAccount: !id && document.getElementById('empCreateAccount').checked,
-                initialUsername: document.getElementById('empInitUsername').value.trim(),
-                initialPassword: document.getElementById('empInitPassword').value.trim()
+                initialUsername: null,
+                initialPassword: null
             };
 
             const fieldErr = HrmsCommon.validateEmployeeFields(payload);
             if (fieldErr) {
                 HrmsCommon.showToast(fieldErr, 'warning');
                 return;
-            }
-            if (payload.createAccount && payload.initialUsername) {
-                const uErr = HrmsCommon.validateUsername(payload.initialUsername);
-                if (uErr) {
-                    HrmsCommon.showToast(uErr, 'warning');
-                    return;
-                }
             }
 
             try {
@@ -837,7 +1187,7 @@
             });
         }
 
-        async function openHistoryModal(btn) {
+        async function viewDetail(btn) {
             const empId = btn.dataset.id;
             const empNo = btn.dataset.no;
             const empName = btn.dataset.name;

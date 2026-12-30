@@ -6,6 +6,8 @@ public record EmployeeSummaryDto(
         Long employeeId,
         String employeeNo,
         String fullName,
+        String gender,
+        String genderLabel,
         String email,
         String phone,
         Long departmentId,
@@ -27,4 +29,11 @@ public record EmployeeSummaryDto(
         String emergencyContactRelation,
         String emergencyContactPhone
 ) {
+    public boolean isMale() {
+        return "MALE".equalsIgnoreCase(gender);
+    }
+
+    public boolean isFemale() {
+        return "FEMALE".equalsIgnoreCase(gender);
+    }
 }

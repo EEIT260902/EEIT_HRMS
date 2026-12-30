@@ -15,12 +15,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link th:href="@{/css/hrms-theme.css}" rel="stylesheet">
+    <link th:href="@{/css/hrms-theme.css(v=61)}" rel="stylesheet">
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script th:src="@{/js/hrms-common.js}"></script>
+    <script th:src="@{/js/hrms-common.js(v=61)}"></script>
 </head>
-<body th:classappend="${(currentUri != null and currentUri.startsWith('/admin')) or #authorization.expression('hasAuthority(''ROLE_SYS_ADMIN'')') ? 'theme-nordic-cool' : ''}">
+<body th:classappend="${(currentUri != null and currentUri.startsWith('/admin')) or #authorization.expression('hasAuthority(''ROLE_SYS_ADMIN'')') ? 'theme-admin-obsidian' : ''}">
 <script>
     try {
         if (window.innerWidth >= 992 && localStorage.getItem('hrms_sidebar_collapsed') === '1') {
@@ -49,7 +49,27 @@
     </div>
 </div>
 
-<!-- 互動式圓形頭像裁切與上傳視窗 -->
+<div sec:authorize="isAuthenticated()" class="modal fade" id="avatarViewerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="avatarViewerTitle">檢視頭像</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4">
+                <img id="avatarViewerImg" src="" alt="頭像預覽"
+                     class="rounded-circle border shadow-sm d-none"
+                     style="width: 196px; height: 196px; object-fit: cover;">
+                <div id="avatarViewerFallback"
+                     class="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold shadow-sm d-none"
+                     style="width: 160px; height: 160px; font-size: 3.5rem; background: var(--hrms-surface-alt); color: var(--hrms-primary);">
+                    員
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div sec:authorize="isAuthenticated()" class="modal fade" id="avatarEditorModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-sm">
         <div class="modal-content">
@@ -62,7 +82,7 @@
                     <canvas id="avatarCropCanvas" width="256" height="256"></canvas>
                 </div>
                 <div class="mb-3 text-start">
-                    <label for="avatarZoomRange" class="form-label small fw-semibold mb-1">縮放比例（可拖曳照片對齊）</label>
+                    <label for="avatarZoomRange" class="form-label small fw-semibold mb-1">縮放比例</label>
                     <input type="range" id="avatarZoomRange" class="form-range" min="1" max="3" step="0.05" value="1" disabled>
                 </div>
                 <div class="text-start">
@@ -72,38 +92,45 @@
                 </div>
             </div>
             <div class="modal-footer justify-content-between">
-                <button type="button" id="avatarRemoveBtn" class="btn btn-sm btn-outline-danger d-none">
+                <button type="button" id="avatarRemoveBtn" class="btn btn-sm btn-outline-danger d-none" data-action="remove">
                     移除頭像
                 </button>
                 <div class="ms-auto d-flex gap-2">
-                    <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">取消</button>
-                    <button type="button" id="avatarSaveBtn" class="btn btn-sm btn-primary">儲存頭像</button>
+                    <button type="button" class="btn btn-sm btn-light" data-action="cancel" data-bs-dismiss="modal">取消</button>
+                    <button type="button" id="avatarSaveBtn" class="btn btn-sm btn-primary" data-action="save">儲存變更</button>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-<!-- 登入密碼變更視窗 -->
-<div sec:authorize="isAuthenticated()" class="modal fade" id="changePasswordModal" tabindex="-1" aria-hidden="true">
+<div sec:authorize="isAuthenticated()" class="modal fade" id="changePasswordModal" tabindex="-1" aria-hidden="true"
+     th:attr="data-force-change=${mustChangePassword == true ? 'true' : 'false'}">
     <div class="modal-dialog modal-dialog-centered">
         <form id="changePasswordForm" class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title fw-bold">
                     <i class="bi bi-shield-lock text-theme-primary me-2"></i>變更登入密碼
                 </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" id="cpCloseBtn" class="btn-close"
+                        th:classappend="${mustChangePassword == true ? 'd-none' : ''}"
+                        data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
+                <div th:if="${mustChangePassword == true}" id="cpForceNotice"
+                     class="alert alert-warning border-0 small py-2 px-3 mb-3">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                    首次登入請先變更初始密碼。
+                </div>
                 <div class="mb-3">
                     <label for="cpCurrentPassword" class="form-label small fw-semibold">目前密碼</label>
                     <input type="password" id="cpCurrentPassword" class="form-control"
-                           placeholder="請輸入目前使用中的密碼" autocomplete="current-password" required>
+                           placeholder="請輸入目前密碼" autocomplete="current-password" required>
                 </div>
                 <div class="mb-3">
                     <label for="cpNewPassword" class="form-label small fw-semibold">新密碼</label>
                     <input type="password" id="cpNewPassword" class="form-control"
-                           placeholder="至少 6 個字元，不可與目前密碼相同" minlength="6" maxlength="100"
+                           placeholder="至少 6 碼" minlength="6" maxlength="100"
                            autocomplete="new-password" required>
                 </div>
                 <div>
@@ -114,14 +141,15 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
-                <button type="submit" class="btn btn-primary">儲存新密碼</button>
+                <button type="button" id="cpCancelBtn" class="btn btn-light"
+                        th:classappend="${mustChangePassword == true ? 'd-none' : ''}"
+                        data-action="cancel" data-bs-dismiss="modal">取消</button>
+                <button type="submit" class="btn btn-primary" data-action="save">儲存變更</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- 權限異動動態金鑰授權視窗 -->
 <div sec:authorize="hasAnyAuthority('USER_MANAGE','ROLE_MANAGE')"
      class="modal fade" id="dynamicKeyAuthModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -139,7 +167,7 @@
                 </div>
 
                 <div class="d-flex align-items-center justify-content-between mb-3">
-                    <span class="small text-muted">每次權限調整均需驗證一次性動態金鑰（效期 90 秒）</span>
+                    <span class="small text-muted">請取得並輸入動態授權金鑰</span>
                     <button type="button" id="dkIssueBtn" class="btn btn-sm btn-outline-primary">
                         <i class="bi bi-shield-plus me-1"></i>取得動態金鑰
                     </button>

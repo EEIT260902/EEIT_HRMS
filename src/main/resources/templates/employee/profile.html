@@ -6,7 +6,7 @@
 <section>
     <div th:if="${profile == null}" class="alert alert-info border-0 shadow-sm d-flex align-items-center justify-content-between">
         <div>
-            <i class="bi bi-info-circle me-2"></i>目前登入帳號為系統管理員，未關聯員工基本資料，仍可設定帳號顯示頭像。
+            <i class="bi bi-info-circle me-2"></i>系統管理員帳號未關聯員工資料，仍可設定個人頭像。
         </div>
         <button type="button" class="btn btn-sm btn-primary"
                 th:data-avatar="${currentAvatarUrl ?: ''}"
@@ -50,7 +50,10 @@
                         <dt class="col-5 text-muted">員工編號</dt>
                         <dd class="col-7 fw-semibold font-monospace" th:text="${profile.employeeNo}">EMP0001</dd>
 
-                        <dt class="col-5 text-muted">公司信箱</dt>
+                        <dt class="col-5 text-muted">性別</dt>
+                        <dd class="col-7" th:text="${profile.genderLabel}">男</dd>
+
+                        <dt class="col-5 text-muted">電子郵件</dt>
                         <dd class="col-7" th:text="${profile.email}">mail</dd>
 
                         <dt class="col-5 text-muted">直屬主管</dt>
@@ -58,9 +61,6 @@
 
                         <dt class="col-5 text-muted">到職日期</dt>
                         <dd class="col-7" th:text="${profile.hireDate}">2025-01-01</dd>
-
-                        <dt class="col-5 text-muted">門禁卡號</dt>
-                        <dd class="col-7"><code th:text="${profile.cardUid ?: '未配發'}">CARD</code></dd>
 
                         <dt class="col-5 text-muted">目前狀態</dt>
                         <dd class="col-7">
@@ -101,7 +101,7 @@
                                    th:value="${profile.emergencyContactPhone}">
                         </div>
                         <div class="col-12 d-flex justify-content-between align-items-center pt-2">
-                            <small class="text-muted">如需變更部門、職位或公司信箱，請洽詢人力資源部辦理。</small>
+                            <small class="text-muted">部門、職位或電子郵件變更請洽人力資源部。</small>
                             <button type="submit" class="btn btn-primary px-4">儲存變更</button>
                         </div>
                     </form>

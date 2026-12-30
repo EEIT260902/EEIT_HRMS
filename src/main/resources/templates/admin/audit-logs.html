@@ -11,26 +11,26 @@
                     <label class="form-label small fw-semibold">執行結果</label>
                     <select name="result" class="form-select">
                         <option value="" th:selected="${selectedResult == ''}">全部結果</option>
-                        <option value="SUCCESS" th:selected="${selectedResult == 'SUCCESS'}">成功 (SUCCESS)</option>
-                        <option value="DENIED" th:selected="${selectedResult == 'DENIED'}">攔截拒絕 (DENIED)</option>
-                        <option value="FAILURE" th:selected="${selectedResult == 'FAILURE'}">驗證失敗 (FAILURE)</option>
+                        <option value="SUCCESS" th:selected="${selectedResult == 'SUCCESS'}">成功</option>
+                        <option value="DENIED" th:selected="${selectedResult == 'DENIED'}">攔截拒絕</option>
+                        <option value="FAILURE" th:selected="${selectedResult == 'FAILURE'}">驗證失敗</option>
                     </select>
                 </div>
                 <div class="col-sm-6 col-md-3">
                     <label class="form-label small fw-semibold">系統模組</label>
                     <select name="moduleCode" class="form-select">
                         <option value="" th:selected="${selectedModule == ''}">全部模組</option>
-                        <option value="SEC" th:selected="${selectedModule == 'SEC'}">帳號與資安 (SEC)</option>
-                        <option value="EMP" th:selected="${selectedModule == 'EMP'}">人事與組織 (EMP)</option>
-                        <option value="ATT" th:selected="${selectedModule == 'ATT'}">出勤與差假 (ATT)</option>
-                        <option value="PAY" th:selected="${selectedModule == 'PAY'}">薪資與保險 (PAY)</option>
-                        <option value="REC" th:selected="${selectedModule == 'REC'}">招募與任用 (REC)</option>
+                        <option value="SEC" th:selected="${selectedModule == 'SEC'}">帳號與資安</option>
+                        <option value="EMP" th:selected="${selectedModule == 'EMP'}">人事與組織</option>
+                        <option value="ATT" th:selected="${selectedModule == 'ATT'}">出勤與差假</option>
+                        <option value="PAY" th:selected="${selectedModule == 'PAY'}">薪資與保險</option>
+                        <option value="REC" th:selected="${selectedModule == 'REC'}">招募與任用</option>
                     </select>
                 </div>
                 <div class="col-md-4">
                     <label class="form-label small fw-semibold">關鍵字檢索</label>
                     <input type="text" name="keyword" class="form-control"
-                           th:value="${keyword}" placeholder="搜尋事件代碼、摘要內容、資源類型或來源 IP">
+                           th:value="${keyword}" placeholder="搜尋事件、摘要或 IP...">
                 </div>
                 <div class="col-md-2 d-flex gap-2">
                     <button type="submit" class="btn btn-primary flex-grow-1">

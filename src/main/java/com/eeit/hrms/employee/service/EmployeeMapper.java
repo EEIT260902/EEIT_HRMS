@@ -41,6 +41,16 @@ public final class EmployeeMapper {
         );
     }
 
+    public static String genderLabelOf(String gender) {
+        if ("MALE".equalsIgnoreCase(gender)) {
+            return "男";
+        }
+        if ("FEMALE".equalsIgnoreCase(gender)) {
+            return "女";
+        }
+        return "未設定";
+    }
+
     public static EmployeeSummaryDto toEmployeeSummaryDto(Employee e, String avatarUrl) {
         Department dept = e.getDepartment();
         Position pos = e.getPosition();
@@ -50,6 +60,8 @@ public final class EmployeeMapper {
                 e.getEmployeeId(),
                 e.getEmployeeNo(),
                 e.getFullName(),
+                e.getGender(),
+                genderLabelOf(e.getGender()),
                 e.getEmail(),
                 e.getPhone(),
                 dept != null ? dept.getDepartmentId() : null,

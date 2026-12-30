@@ -56,6 +56,17 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
             JOIN FETCH e.department
             JOIN FETCH e.position
             LEFT JOIN FETCH e.manager
+            WHERE e.department.departmentId = :departmentId
+              AND e.employmentStatus NOT IN ('TERMINATED', 'RETIRED')
+            ORDER BY e.employeeNo ASC
+            """)
+    List<Employee> findActiveByDepartmentId(@Param("departmentId") Long departmentId);
+
+    @Query("""
+            SELECT e FROM Employee e
+            JOIN FETCH e.department
+            JOIN FETCH e.position
+            LEFT JOIN FETCH e.manager
             WHERE e.employmentStatus NOT IN ('TERMINATED', 'RETIRED')
             ORDER BY e.employeeNo ASC
             """)

@@ -74,7 +74,7 @@ public class AdminApiController {
     @PostMapping("/users")
     @PreAuthorize("hasAuthority('USER_MANAGE')")
     public ApiResponse<UserAccountDto> createUser(@Valid @RequestBody UserAccountDto.CreateRequest req) {
-        return ApiResponse.ok("帳號建立完成", accountAdminService.createAccount(req));
+        return ApiResponse.ok("帳號新增完成", accountAdminService.createAccount(req));
     }
 
     @PutMapping("/users/{id}/roles")
@@ -84,7 +84,15 @@ public class AdminApiController {
             @RequestHeader(value = DYNAMIC_KEY_HEADER, required = false) String dynamicKey,
             @Valid @RequestBody UserAccountDto.UpdateRolesRequest req) {
         dynamicKeyService.verifyAndConsume(currentUserProvider.getCurrentUserId(), dynamicKey, "USER_ROLES:" + id);
-        return ApiResponse.ok("帳號角色設定已更新", accountAdminService.updateUserRoles(id, req));
+        return ApiResponse.ok("角色指派已儲存", accountAdminService.updateUserRoles(id, req));
+    }
+
+    @PutMapping("/users/{id}/employee")
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
+    public ApiResponse<UserAccountDto> updateUserEmployee(
+            @PathVariable Long id,
+            @RequestBody(required = false) UserAccountDto.UpdateEmployeeRequest req) {
+        return ApiResponse.ok("帳號關聯人員已更新", accountAdminService.updateAccountEmployee(id, req));
     }
 
     @GetMapping("/users/{id}/permissions")
@@ -110,7 +118,7 @@ public class AdminApiController {
             @PathVariable Long grantId,
             @RequestHeader(value = DYNAMIC_KEY_HEADER, required = false) String dynamicKey) {
         dynamicKeyService.verifyAndConsume(currentUserProvider.getCurrentUserId(), dynamicKey, "USER_REVOKE:" + grantId);
-        return ApiResponse.ok("已移除該筆個人客製權限", accountAdminService.revokeCustomPermission(id, grantId));
+        return ApiResponse.ok("已移除客製權限", accountAdminService.revokeCustomPermission(id, grantId));
     }
 
     @PatchMapping("/users/{id}/status")
@@ -183,7 +191,7 @@ public class AdminApiController {
     @PreAuthorize("hasAnyAuthority('USER_MANAGE','ROLE_MANAGE')")
     public ApiResponse<SensitivePermissionRequestDto> submitSensitiveRequest(
             @Valid @RequestBody SensitivePermissionRequestDto.SubmitRequest req) {
-        return ApiResponse.ok("敏感權限申請已送出，待第二位管理員覆核",
+        return ApiResponse.ok("敏感權限申請已送出",
                 sensitivePermissionService.submitRequest(req));
     }
 
@@ -193,8 +201,8 @@ public class AdminApiController {
             @PathVariable Long id,
             @Valid @RequestBody SensitivePermissionRequestDto.ReviewRequest req) {
         String msg = "APPROVED".equalsIgnoreCase(req.decision())
-                ? "雙人覆核已通過，可執行單次動態金鑰授權生效"
-                : "已退回此筆敏感權限申請";
+                ? "已核准敏感權限申請"
+                : "已駁回敏感權限申請";
         return ApiResponse.ok(msg, sensitivePermissionService.reviewRequest(id, req));
     }
 
@@ -204,7 +212,7 @@ public class AdminApiController {
             @PathVariable Long id,
             @RequestHeader(value = DYNAMIC_KEY_HEADER, required = false) String dynamicKey) {
         dynamicKeyService.verifyAndConsume(currentUserProvider.getCurrentUserId(), dynamicKey, "SENSITIVE_EXEC:" + id);
-        return ApiResponse.ok("已完成動態金鑰驗證並套用敏感權限授權",
+        return ApiResponse.ok("敏感權限已生效",
                 sensitivePermissionService.executeApprovedRequest(id));
     }
 

@@ -71,7 +71,7 @@ public class SecurityConfig {
                             }
                             if (isAdminPortal && !isSysAdminAccount) {
                                 rejectPortalMismatch(request, auditLogService, principal,
-                                        "一般員工與部門帳號請由員工登入入口登入");
+                                        "一般職員與部門帳號請由員工登入入口登入");
                                 response.sendRedirect(request.getContextPath() + "/admin/login?error=true");
                                 return;
                             }

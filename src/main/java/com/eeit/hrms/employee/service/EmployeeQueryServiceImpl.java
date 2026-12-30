@@ -12,8 +12,11 @@ import com.eeit.hrms.employee.repository.PositionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 @Transactional(readOnly = true)
@@ -85,6 +88,42 @@ public class EmployeeQueryServiceImpl implements EmployeeQueryService {
                 .stream()
                 .map(this::toSummary)
                 .toList();
+    }
+
+    @Override
+    public List<EmployeeSummaryDto> findActiveColleaguesByDepartment(Long departmentId) {
+        if (departmentId == null) {
+            return List.of();
+        }
+        return employeeRepository.findActiveByDepartmentId(departmentId)
+                .stream()
+                .map(this::toSummary)
+                .toList();
+    }
+
+    @Override
+    public List<EmployeeSummaryDto> findApprovalChain(Long applicantEmployeeId) {
+        if (applicantEmployeeId == null) {
+            return List.of();
+        }
+        List<EmployeeSummaryDto> chain = new ArrayList<>();
+        Set<Long> visited = new HashSet<>();
+        visited.add(applicantEmployeeId);
+
+        Employee current = employeeRepository.findByIdWithDetails(applicantEmployeeId).orElse(null);
+        while (current != null && current.getManager() != null) {
+            Long mgrId = current.getManager().getEmployeeId();
+            if (!visited.add(mgrId)) {
+                break;
+            }
+            Employee mgr = employeeRepository.findByIdWithDetails(mgrId).orElse(null);
+            if (mgr == null || EmploymentStatus.isSeparatedCode(mgr.getEmploymentStatus())) {
+                break;
+            }
+            chain.add(toSummary(mgr));
+            current = mgr;
+        }
+        return chain;
     }
 
     private EmployeeSummaryDto toSummary(Employee emp) {

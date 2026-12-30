@@ -49,6 +49,9 @@ public class UserAccount {
     @Column(name = "security_version", nullable = false)
     private Integer securityVersion = 1;
 
+    @Column(name = "must_change_password", nullable = false)
+    private Boolean mustChangePassword = false;
+
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
 
@@ -76,6 +79,9 @@ public class UserAccount {
         }
         if (this.securityVersion == null) {
             this.securityVersion = 1;
+        }
+        if (this.mustChangePassword == null) {
+            this.mustChangePassword = false;
         }
     }
 
@@ -158,6 +164,14 @@ public class UserAccount {
 
     public void setSecurityVersion(Integer securityVersion) {
         this.securityVersion = securityVersion;
+    }
+
+    public Boolean getMustChangePassword() {
+        return mustChangePassword;
+    }
+
+    public void setMustChangePassword(Boolean mustChangePassword) {
+        this.mustChangePassword = mustChangePassword;
     }
 
     public LocalDateTime getLastLoginAt() {

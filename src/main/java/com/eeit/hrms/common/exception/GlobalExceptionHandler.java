@@ -17,9 +17,6 @@ import org.springframework.web.servlet.ModelAndView;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * 全域例外處理器：自動依請求類型（REST `/api/**` 或 Thymeleaf 頁面）回傳 JSON 或錯誤頁面。
- */
 @ControllerAdvice
 public class GlobalExceptionHandler {
 

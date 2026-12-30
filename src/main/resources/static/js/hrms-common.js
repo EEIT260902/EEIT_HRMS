@@ -178,10 +178,10 @@ const HrmsCommon = (() => {
         ctx.clearRect(0, 0, size, size);
 
         if (!avatarState.image) {
-            const isCool = document.body.classList.contains('theme-nordic-cool');
-            ctx.fillStyle = isCool ? '#B8CEE3' : '#DFC5B3';
+            const isObsidian = document.body.classList.contains('theme-admin-obsidian');
+            ctx.fillStyle = isObsidian ? '#2D323D' : '#DFC5B3';
             ctx.fillRect(0, 0, size, size);
-            ctx.fillStyle = isCool ? '#1E3A54' : '#3D261B';
+            ctx.fillStyle = isObsidian ? '#EAB392' : '#3D261B';
             ctx.font = 'bold 96px "Noto Sans TC", sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -198,6 +198,32 @@ const HrmsCommon = (() => {
         const y = (size - drawH) / 2 + avatarState.offsetY;
 
         ctx.drawImage(img, x, y, drawW, drawH);
+    }
+
+    function openAvatarViewer(opts = {}) {
+        const modalEl = document.getElementById('avatarViewerModal');
+        if (!modalEl) return;
+
+        const name = opts.name || '同仁';
+        const url = opts.url || '';
+        const fallbackChar = (opts.fallbackChar || name || '員').slice(0, 1);
+
+        document.getElementById('avatarViewerTitle').textContent = opts.title || `頭像檢視 - ${name}`;
+        const imgEl = document.getElementById('avatarViewerImg');
+        const fallbackEl = document.getElementById('avatarViewerFallback');
+
+        if (url) {
+            imgEl.src = url;
+            imgEl.classList.remove('d-none');
+            fallbackEl.classList.add('d-none');
+        } else {
+            imgEl.src = '';
+            imgEl.classList.add('d-none');
+            fallbackEl.textContent = fallbackChar;
+            fallbackEl.classList.remove('d-none');
+        }
+
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }
 
     function openAvatarEditor(opts = {}) {
@@ -341,7 +367,10 @@ const HrmsCommon = (() => {
         });
     }
 
-    function validateEmployeeFields({ fullName, email, phone, cardUid }) {
+    function validateEmployeeFields({ employeeNo, fullName, email, phone, cardUid }) {
+        if (employeeNo && !/^\d+$/.test(employeeNo.trim())) {
+            return '員工編號僅限純數字格式';
+        }
         if (!fullName || fullName.trim().length < 2) {
             return '員工姓名請至少輸入 2 個字元';
         }
@@ -368,16 +397,6 @@ const HrmsCommon = (() => {
         const userInput = document.getElementById('username');
         const pwdInput = document.getElementById('password');
         const loginForm = document.getElementById('loginForm');
-
-        document.querySelectorAll('.quick-chip').forEach(chip => {
-            chip.addEventListener('click', () => {
-                if (userInput && pwdInput) {
-                    userInput.value = chip.dataset.user || '';
-                    pwdInput.value = chip.dataset.pwd || '';
-                    userInput.focus();
-                }
-            });
-        });
 
         if (loginForm && userInput && pwdInput) {
             loginForm.addEventListener('submit', e => {
@@ -410,31 +429,55 @@ const HrmsCommon = (() => {
     }
 
     function initSidebarToggle() {
-        const btn = document.getElementById('sidebarToggleBtn');
+        const toggleButtons = document.querySelectorAll('#sidebarToggleBtn, .js-sidebar-toggle');
         const sidebar = document.getElementById('hrmsSidebar');
         const backdrop = document.getElementById('hrmsSidebarBackdrop');
-        if (!btn || !sidebar) return;
+        if (!toggleButtons.length || !sidebar) return;
 
         const closeMobileSidebar = () => {
             sidebar.classList.remove('show');
             if (backdrop) backdrop.classList.remove('show');
         };
 
-        btn.addEventListener('click', () => {
-            if (window.innerWidth >= 992) {
-                const collapsed = document.body.classList.toggle('sidebar-collapsed');
-                try {
-                    localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? '1' : '0');
-                } catch (e) {}
-            } else {
-                sidebar.classList.toggle('show');
-                if (backdrop) backdrop.classList.toggle('show');
-            }
+        toggleButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (window.innerWidth >= 992) {
+                    const collapsed = document.body.classList.toggle('sidebar-collapsed');
+                    try {
+                        localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? '1' : '0');
+                    } catch (e) {}
+                    window.dispatchEvent(new Event('resize'));
+                    setTimeout(() => window.dispatchEvent(new Event('resize')), 240);
+                } else {
+                    sidebar.classList.toggle('show');
+                    if (backdrop) backdrop.classList.toggle('show');
+                }
+            });
         });
 
         if (backdrop) {
             backdrop.addEventListener('click', closeMobileSidebar);
         }
+    }
+
+    function updateLiveTaipeiClock() {
+        const clocks = document.querySelectorAll('.js-live-clock');
+        if (!clocks.length) return;
+        let timeStr;
+        try {
+            timeStr = new Intl.DateTimeFormat('zh-TW', {
+                timeZone: 'Asia/Taipei',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            }).format(new Date());
+        } catch (err) {
+            const now = new Date();
+            timeStr = [now.getHours(), now.getMinutes(), now.getSeconds()]
+                .map(n => String(n).padStart(2, '0')).join(':');
+        }
+        clocks.forEach(el => { el.textContent = timeStr; });
     }
 
     function initNavGroups() {
@@ -479,6 +522,13 @@ const HrmsCommon = (() => {
         const modalEl = document.getElementById('changePasswordModal');
         if (!form || !modalEl) return;
 
+        if (modalEl.dataset.forceChange === 'true') {
+            bootstrap.Modal.getOrCreateInstance(modalEl, {
+                backdrop: 'static',
+                keyboard: false
+            }).show();
+        }
+
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
             const currentPassword = document.getElementById('cpCurrentPassword').value;
@@ -503,6 +553,10 @@ const HrmsCommon = (() => {
                     method: 'POST',
                     body: JSON.stringify({ currentPassword, newPassword, confirmPassword })
                 });
+                modalEl.dataset.forceChange = 'false';
+                document.getElementById('cpForceNotice')?.classList.add('d-none');
+                document.getElementById('cpCloseBtn')?.classList.remove('d-none');
+                document.getElementById('cpCancelBtn')?.classList.remove('d-none');
                 showToast(res.message);
                 form.reset();
                 bootstrap.Modal.getInstance(modalEl)?.hide();
@@ -512,14 +566,81 @@ const HrmsCommon = (() => {
         });
     }
 
+    function initNotificationCenter() {
+        const root = document.getElementById('hrmsNotifRoot');
+        if (!root) return;
+
+        const userId = root.dataset.userid || '0';
+        const storageKey = `hrms_notif_read_${userId}`;
+        const badge = document.getElementById('hrmsNotifBadge');
+        const markAllBtn = document.getElementById('hrmsNotifMarkAllBtn');
+        const items = Array.from(root.querySelectorAll('.hrms-notif-item[data-notifid]'));
+
+        const loadReadSet = () => {
+            try {
+                const raw = localStorage.getItem(storageKey);
+                return new Set(raw ? JSON.parse(raw) : []);
+            } catch (e) {
+                return new Set();
+            }
+        };
+
+        const saveReadSet = (set) => {
+            try {
+                localStorage.setItem(storageKey, JSON.stringify(Array.from(set).slice(-100)));
+            } catch (e) {}
+        };
+
+        const syncUi = () => {
+            const readSet = loadReadSet();
+            let unreadCount = 0;
+            items.forEach(item => {
+                const isRead = readSet.has(item.dataset.notifid);
+                item.classList.toggle('is-unread', !isRead);
+                if (!isRead) unreadCount += 1;
+            });
+            if (badge) {
+                badge.textContent = String(unreadCount);
+                badge.classList.toggle('d-none', unreadCount === 0);
+            }
+            if (markAllBtn) {
+                markAllBtn.classList.toggle('d-none', unreadCount === 0);
+            }
+        };
+
+        items.forEach(item => {
+            item.addEventListener('click', () => {
+                const readSet = loadReadSet();
+                readSet.add(item.dataset.notifid);
+                saveReadSet(readSet);
+            });
+        });
+
+        if (markAllBtn) {
+            markAllBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const readSet = loadReadSet();
+                items.forEach(item => readSet.add(item.dataset.notifid));
+                saveReadSet(readSet);
+                syncUi();
+            });
+        }
+
+        syncUi();
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         initSidebarToggle();
         initNavGroups();
+        updateLiveTaipeiClock();
+        setInterval(updateLiveTaipeiClock, 1000);
         bindFormValidation();
         initLoginPortalHelpers();
         initDynamicKeyModal();
         initAvatarEditorModal();
         initChangePasswordModal();
+        initNotificationCenter();
     });
 
     return {
@@ -530,6 +651,7 @@ const HrmsCommon = (() => {
         validateEmployeeFields,
         validateUsername,
         authorizeWithDynamicKey,
+        openAvatarViewer,
         openAvatarEditor,
         openChangePasswordModal
     };

@@ -36,21 +36,21 @@ public class DepartmentApiController {
     @PostMapping
     @PreAuthorize("hasAuthority('DEPT_MANAGE')")
     public ApiResponse<DepartmentDto> create(@Valid @RequestBody DepartmentDto.SaveRequest req) {
-        return ApiResponse.ok("部門建立成功", departmentService.create(req));
+        return ApiResponse.ok("部門新增完成", departmentService.create(req));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('DEPT_MANAGE')")
     public ApiResponse<DepartmentDto> update(@PathVariable Long id,
                                              @Valid @RequestBody DepartmentDto.SaveRequest req) {
-        return ApiResponse.ok("部門更新成功", departmentService.update(id, req));
+        return ApiResponse.ok("部門變更已儲存", departmentService.update(id, req));
     }
 
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAuthority('DEPT_MANAGE')")
     public ApiResponse<DepartmentDto> toggleStatus(@PathVariable Long id,
                                                    @RequestParam boolean active) {
-        String msg = active ? "部門已啟用" : "部門已停用";
+        String msg = active ? "部門已啟用" : "部門已裁撤";
         return ApiResponse.ok(msg, departmentService.toggleActive(id, active));
     }
 }

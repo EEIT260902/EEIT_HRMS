@@ -14,7 +14,7 @@ public record RolePermissionMatrixDto(
         String roleName,
         Boolean isProtected,
         Boolean isActive,
-        /** permissionId -> dataScope (SELF / DIRECT_REPORTS / ASSIGNED / ALL) */
+
         Map<Long, String> grantedScopes
 ) {
     public record CreateRoleRequest(

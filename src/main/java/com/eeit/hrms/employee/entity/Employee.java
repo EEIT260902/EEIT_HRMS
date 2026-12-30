@@ -30,6 +30,9 @@ public class Employee {
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
 
+    @Column(name = "gender", length = 10)
+    private String gender;
+
     @Column(name = "email", nullable = false, unique = true, length = 254)
     private String email;
 
@@ -114,6 +117,14 @@ public class Employee {
 
     public void setFullName(String fullName) {
         this.fullName = fullName;
+    }
+
+    public String getGender() {
+        return gender;
+    }
+
+    public void setGender(String gender) {
+        this.gender = gender;
     }
 
     public String getEmail() {

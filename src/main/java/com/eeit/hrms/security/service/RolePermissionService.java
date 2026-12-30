@@ -112,9 +112,6 @@ public class RolePermissionService {
         return buildMatrixDto(saved);
     }
 
-    /**
-     * 儲存角色權限與 4 層資料範圍矩陣，並批次遞增擁有該角色之所有帳號 security_version + 1。
-     */
     @Transactional
     public RolePermissionMatrixDto updateRolePermissions(Long roleId, RolePermissionMatrixDto.UpdateMatrixRequest req) {
         Role role = roleRepository.findById(roleId)
@@ -139,7 +136,7 @@ public class RolePermissionService {
 
         Long operatorId = currentUserProvider.getCurrentUserId();
         if (req.grants() != null) {
-            // 同一 permissionId 若前端傳入多筆，取最高層級 scope 儲存
+
             Map<Long, DataScope> dedup = new LinkedHashMap<>();
             for (RolePermissionMatrixDto.PermissionGrantItem item : req.grants()) {
                 String scopeStr = item.dataScope().trim().toUpperCase();
@@ -160,7 +157,6 @@ public class RolePermissionService {
             }
         }
 
-        // 連動遞增所有綁定此角色帳號的 security_version，確保權限異動即時踢除重載
         int affectedUsers = userAccountRepository.incrementSecurityVersionByRoleId(roleId);
 
         auditLogService.record(operatorId, "ROLE_MATRIX_UPDATE", "SEC",

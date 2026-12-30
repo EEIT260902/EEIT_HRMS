@@ -2,18 +2,21 @@
 <html lang="zh-Hant"
       xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
-      th:replace="~{common/layout :: layout('系統與資安維運總覽', ~{::section})}">
+      th:replace="~{common/layout :: layout('系統與資安總覽', ~{::section})}">
 <body>
 <section>
-    <div th:if="${pendingSensitiveCount > 0}"
-         class="alert border-0 shadow-sm d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4"
-         style="background: rgba(52, 102, 136, 0.12); color: var(--hrms-text);">
-        <div>
-            <i class="bi bi-shield-exclamation text-theme-primary me-2"></i>
-            目前有 <strong th:text="${pendingSensitiveCount}">1</strong> 筆敏感權限雙人覆核申請待審核或待動態金鑰執行生效。
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <h2 class="h4 fw-bold mb-0">系統與資安總覽</h2>
+        <div class="d-flex flex-wrap gap-2">
+            <a th:href="@{/admin/users}" class="btn btn-secondary">管理系統帳號</a>
+            <a th:href="@{/admin/roles}" class="btn btn-primary">角色權限設定</a>
         </div>
-        <a th:href="@{/admin/sensitive-requests}" class="btn btn-sm btn-primary">
-            前往雙人覆核佇列
+    </div>
+
+    <div class="pending-strip" th:if="${pendingSensitiveCount > 0}">
+        <a th:href="@{/admin/sensitive-requests}" class="pending-link">
+            <i class="bi bi-shield-exclamation"></i>
+            <span th:text="${'待處理敏感權限申請：' + pendingSensitiveCount + ' 筆 →'}">資安待辦</span>
         </a>
     </div>
 
@@ -22,15 +25,16 @@
             <div class="hrms-card kpi-accent-terracotta h-100">
                 <div class="hrms-card-body">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="small text-muted fw-semibold">啟用中系統帳號</span>
+                        <span class="small text-muted fw-bold">啟用中系統帳號</span>
                         <span class="badge bg-theme-soft"><i class="bi bi-person-check"></i></span>
                     </div>
                     <div class="h3 fw-bold mb-1">
                         <span th:text="${activeAccounts}">0</span>
-                        <span class="fs-6 text-muted fw-normal">/ <span th:text="${totalAccounts}">0</span> 戶</span>
+                        <span class="fs-6 text-muted fw-normal">/ 共 <span th:text="${totalAccounts}">0</span> 戶</span>
                     </div>
-                    <div class="small text-muted">
-                        鎖定待處理帳號：<strong th:text="${lockedAccounts}">0</strong> 戶
+                    <div class="small text-muted"
+                         th:text="${lockedAccounts > 0 ? ('鎖定待處理：' + lockedAccounts + ' 戶') : '無異常鎖定'}">
+                        無異常鎖定
                     </div>
                 </div>
             </div>
@@ -40,12 +44,12 @@
             <div class="hrms-card kpi-accent-teal h-100">
                 <div class="hrms-card-body">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="small text-muted fw-semibold">敏感權限與客製授權</span>
+                        <span class="small text-muted fw-bold">敏感權限雙人覆核</span>
                         <span class="badge badge-soft-teal"><i class="bi bi-shield-check"></i></span>
                     </div>
-                    <div class="h3 fw-bold mb-1" th:text="${pendingSensitiveCount}">0</div>
+                    <div class="h3 fw-bold mb-1" th:text="${pendingSensitiveCount + ' 件'}">0 件</div>
                     <div class="small text-muted">
-                        待處理雙人覆核 · 生效中客製授權 <strong th:text="${activeCustomGrants}">0</strong> 筆
+                        生效中個人客製授權：<strong th:text="${activeCustomGrants}">0</strong> 筆
                     </div>
                 </div>
             </div>
@@ -55,12 +59,12 @@
             <div class="hrms-card kpi-accent-plum h-100">
                 <div class="hrms-card-body">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="small text-muted fw-semibold">攔截與異常驗證事件</span>
+                        <span class="small text-muted fw-bold">安全攔截／異常事件</span>
                         <span class="badge badge-soft-danger"><i class="bi bi-exclamation-octagon"></i></span>
                     </div>
-                    <div class="h3 fw-bold mb-1" th:text="${deniedEventCount}">0</div>
+                    <div class="h3 fw-bold mb-1" th:text="${deniedEventCount + ' 筆'}">0 筆</div>
                     <div class="small text-muted">
-                        累計越權攔截或登入失敗紀錄
+                        越權攔截與登入失敗紀錄
                     </div>
                 </div>
             </div>
@@ -70,12 +74,12 @@
             <div class="hrms-card kpi-accent-sage h-100">
                 <div class="hrms-card-body">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="small text-muted fw-semibold">在冊同仁與組織規模</span>
+                        <span class="small text-muted fw-bold">在冊同仁與組織規模</span>
                         <span class="badge badge-soft-success"><i class="bi bi-building"></i></span>
                     </div>
                     <div class="h3 fw-bold mb-1">
                         <span th:text="${rosterEmployeeCount}">0</span>
-                        <span class="fs-6 text-muted fw-normal">人</span>
+                        <span class="fs-6 text-muted fw-normal">名同仁</span>
                     </div>
                     <div class="small text-muted">
                         啟用部門 <strong th:text="${activeDeptCount}">0</strong> 個 · 職位 <strong th:text="${activePosCount}">0</strong> 項
@@ -89,45 +93,31 @@
         <div class="col-lg-5">
             <div class="hrms-card h-100">
                 <div class="hrms-card-header">
-                    <span><i class="bi bi-sliders2-vertical text-theme-primary me-2"></i>資安治理快速作業</span>
+                    <span><i class="bi bi-sliders2-vertical text-theme-primary me-2"></i>管理員資安治理中心</span>
                 </div>
-                <div class="hrms-card-body d-flex flex-column gap-2">
-                    <a th:href="@{/admin/users}" class="todo-item-row text-decoration-none text-reset mb-0">
-                        <div>
-                            <div class="fw-bold small"><i class="bi bi-person-lock text-theme-primary me-2"></i>帳號與個人客製權限管理</div>
-                            <div class="text-muted" style="font-size: 0.78rem;">建立帳號、解鎖、重設密碼及個人限期客製授權</div>
-                        </div>
-                        <i class="bi bi-chevron-right text-muted align-self-center"></i>
-                    </a>
-                    <a th:href="@{/admin/roles}" class="todo-item-row text-decoration-none text-reset mb-0">
-                        <div>
-                            <div class="fw-bold small"><i class="bi bi-grid-3x3-gap text-theme-primary me-2"></i>角色權限範本與資料範圍</div>
-                            <div class="text-muted" style="font-size: 0.78rem;">維護各角色功能授權及個人／部門／全公司資料範圍</div>
-                        </div>
-                        <i class="bi bi-chevron-right text-muted align-self-center"></i>
-                    </a>
-                    <a th:href="@{/admin/sensitive-requests}" class="todo-item-row text-decoration-none text-reset mb-0">
-                        <div>
-                            <div class="fw-bold small"><i class="bi bi-shield-check text-theme-primary me-2"></i>敏感權限雙人覆核（四眼原則）</div>
-                            <div class="text-muted" style="font-size: 0.78rem;">高機敏權限需由第二位管理員核准，並以動態金鑰執行</div>
-                        </div>
-                        <i class="bi bi-chevron-right text-muted align-self-center"></i>
-                    </a>
-                    <a th:href="@{/admin/audit-logs}" class="todo-item-row text-decoration-none text-reset mb-0">
-                        <div>
-                            <div class="fw-bold small"><i class="bi bi-journal-code text-theme-primary me-2"></i>安全與操作稽核日誌查詢</div>
-                            <div class="text-muted" style="font-size: 0.78rem;">依執行結果、模組與關鍵字檢索系統操作軌跡</div>
-                        </div>
-                        <i class="bi bi-chevron-right text-muted align-self-center"></i>
-                    </a>
-                    <button type="button" class="todo-item-row text-start border bg-white mb-0"
-                            onclick="HrmsCommon.openChangePasswordModal()">
-                        <div>
-                            <div class="fw-bold small"><i class="bi bi-key text-theme-primary me-2"></i>變更目前管理員登入密碼</div>
-                            <div class="text-muted" style="font-size: 0.78rem;">驗證目前密碼並即時更新安全憑證版本</div>
-                        </div>
-                        <i class="bi bi-chevron-right text-muted align-self-center"></i>
-                    </button>
+                <div class="hrms-card-body">
+                    <div class="quick-action-list">
+                        <a th:href="@{/admin/users}" class="quick-action-link">
+                            <div>帳號與個人權限管理</div>
+                            <span>→</span>
+                        </a>
+                        <a th:href="@{/admin/roles}" class="quick-action-link">
+                            <div>角色權限設定</div>
+                            <span>→</span>
+                        </a>
+                        <a th:href="@{/admin/sensitive-requests}" class="quick-action-link">
+                            <div>敏感權限雙人覆核</div>
+                            <span>→</span>
+                        </a>
+                        <a th:href="@{/admin/audit-logs}" class="quick-action-link">
+                            <div>安全稽核日誌</div>
+                            <span>→</span>
+                        </a>
+                        <button type="button" class="quick-action-link" onclick="HrmsCommon.openChangePasswordModal()">
+                            <div>變更登入密碼</div>
+                            <span>→</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -136,32 +126,34 @@
             <div class="hrms-card h-100">
                 <div class="hrms-card-header">
                     <span><i class="bi bi-hourglass-split text-theme-primary me-2"></i>待處理敏感權限雙人覆核</span>
-                    <a th:href="@{/admin/sensitive-requests}" class="btn btn-sm btn-outline-primary">管理全部申請</a>
+                    <a th:href="@{/admin/sensitive-requests}" class="btn btn-sm btn-secondary">前往審核頁</a>
                 </div>
                 <div class="hrms-card-body">
-                    <div th:if="${#lists.isEmpty(pendingSensitiveRequests)}" class="text-center text-muted py-4 small">
+                    <div th:if="${#lists.isEmpty(pendingSensitiveRequests)}" class="text-center text-muted py-5 small">
                         <i class="bi bi-check2-circle fs-3 d-block mb-2 text-theme-primary"></i>
-                        目前無待覆核或待執行的敏感權限申請案件。
+                        目前無待處理申請。
                     </div>
-                    <div th:each="req : ${pendingSensitiveRequests}" class="todo-item-row">
-                        <div>
-                            <div class="d-flex align-items-center gap-2 mb-1">
-                                <span class="badge"
-                                      th:classappend="${req.status == 'APPROVED' ? 'badge-soft-teal' : 'badge-soft-warning'}"
-                                      th:text="${req.status == 'APPROVED' ? '已覆核待執行' : '待第二人覆核'}">待覆核</span>
-                                <span class="fw-bold small" th:text="${req.permissionName + ' (' + req.permissionCode + ')'}">權限</span>
-                                <span class="badge badge-soft-neutral" th:text="${req.dataScope}">COMPANY</span>
+
+                    <div th:each="req : ${pendingSensitiveRequests}" class="work-slot">
+                        <div class="min-w-0 flex-grow-1">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                <span class="fw-bold small" th:text="${req.permissionName}">權限名稱</span>
+                                <code class="small" th:text="${req.permissionCode}">CODE</code>
+                                <span class="badge badge-soft-neutral" th:text="${req.dataScope}">ALL</span>
                             </div>
                             <div class="small text-muted">
                                 受益帳號：<strong th:text="${req.targetDisplayName + ' (' + req.targetUsername + ')'}">user</strong>
-                                · 申請人：<span th:text="${req.requesterName}">admin</span>
-                                · 效期 <span th:text="${req.validDays}">30</span> 天
+                                ｜ 提出人：<span th:text="${req.requesterName}">admin</span>
+                                ｜ 效期 <span th:text="${req.validDays}">30</span> 天
                             </div>
                             <div class="small text-muted mt-1" th:text="${'事由：' + req.reason}">事由</div>
                         </div>
-                        <a th:href="@{/admin/sensitive-requests}" class="btn btn-sm btn-outline-primary flex-shrink-0 align-self-center">
-                            處理
-                        </a>
+                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                            <span class="badge"
+                                  th:classappend="${req.status == 'APPROVED' ? 'badge-soft-teal' : 'badge-soft-warning'}"
+                                  th:text="${req.status == 'APPROVED' ? '已覆核待執行' : '待第二人覆核'}">待第二人覆核</span>
+                            <a th:href="@{/admin/sensitive-requests}" class="btn btn-primary btn-sm">處理</a>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -170,8 +162,8 @@
 
     <div class="hrms-card">
         <div class="hrms-card-header">
-            <span><i class="bi bi-activity text-theme-primary me-2"></i>近期安全與權限稽核紀錄</span>
-            <a th:href="@{/admin/audit-logs}" class="btn btn-sm btn-outline-primary">檢視完整日誌</a>
+            <span><i class="bi bi-activity text-theme-primary me-2"></i>近期安全稽核紀錄</span>
+            <a th:href="@{/admin/audit-logs}" class="btn btn-sm btn-secondary">全部日誌</a>
         </div>
         <div class="table-responsive">
             <table class="table table-hrms">
@@ -187,19 +179,19 @@
                 </thead>
                 <tbody>
                 <tr th:if="${#lists.isEmpty(recentLogs)}">
-                    <td colspan="6" class="text-center text-muted py-4">尚無稽核紀錄</td>
+                    <td colspan="6" class="text-center text-muted py-4">尚無安全稽核紀錄</td>
                 </tr>
                 <tr th:each="log : ${recentLogs}">
-                    <td class="small font-monospace text-nowrap"
+                    <td class="small mono text-nowrap"
                         th:text="${log.createdAt != null ? #temporals.format(log.createdAt, 'yyyy-MM-dd HH:mm:ss') : '-'}">2026-01-01</td>
                     <td>
                         <div class="fw-semibold small" th:text="${log.actorDisplayName}">系統管理員</div>
-                        <div class="text-muted" style="font-size: 0.74rem;" th:text="${log.actorUsername}">admin</div>
+                        <div class="text-muted mono" style="font-size: 0.74rem;" th:text="${log.actorUsername}">admin</div>
                     </td>
-                    <td><span class="badge badge-soft-neutral" th:text="${log.moduleCode}">SEC</span></td>
+                    <td><span class="badge badge-soft-neutral mono" th:text="${log.moduleCode}">SEC</span></td>
                     <td>
                         <div class="small fw-semibold" th:text="${log.eventLabel}">事件</div>
-                        <div class="text-muted font-monospace" style="font-size: 0.72rem;" th:text="${log.eventCode}">CODE</div>
+                        <div class="text-muted mono" style="font-size: 0.72rem;" th:text="${log.eventCode}">CODE</div>
                     </td>
                     <td>
                         <span class="badge"

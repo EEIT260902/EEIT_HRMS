@@ -70,6 +70,7 @@ public class PasswordSelfServiceController {
         }
 
         user.setPasswordHash(passwordEncoder.encode(req.newPassword().trim()));
+        user.setMustChangePassword(false);
         user.bumpSecurityVersion();
         userAccountRepository.saveAndFlush(user);
 

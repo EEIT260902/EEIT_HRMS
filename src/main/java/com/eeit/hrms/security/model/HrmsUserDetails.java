@@ -10,9 +10,6 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Spring Security UserDetails 實作，保存登入當下之 security_version 快照與多角色權限聯集。
- */
 public class HrmsUserDetails implements UserDetails, CurrentUserPrincipal {
 
     private final Long userId;
@@ -23,6 +20,7 @@ public class HrmsUserDetails implements UserDetails, CurrentUserPrincipal {
     private final boolean active;
     private final boolean accountNonLocked;
     private final Integer securityVersion;
+    private final boolean mustChangePassword;
     private final Set<String> roleNames;
     private final Map<String, DataScope> permissionScopes;
     private final Set<GrantedAuthority> authorities;
@@ -38,6 +36,23 @@ public class HrmsUserDetails implements UserDetails, CurrentUserPrincipal {
                            Set<String> roleNames,
                            Map<String, DataScope> permissionScopes,
                            Set<GrantedAuthority> authorities) {
+        this(userId, employeeId, username, passwordHash, displayName,
+                active, accountNonLocked, securityVersion, false,
+                roleNames, permissionScopes, authorities);
+    }
+
+    public HrmsUserDetails(Long userId,
+                           Long employeeId,
+                           String username,
+                           String passwordHash,
+                           String displayName,
+                           boolean active,
+                           boolean accountNonLocked,
+                           Integer securityVersion,
+                           boolean mustChangePassword,
+                           Set<String> roleNames,
+                           Map<String, DataScope> permissionScopes,
+                           Set<GrantedAuthority> authorities) {
         this.userId = userId;
         this.employeeId = employeeId;
         this.username = username;
@@ -46,6 +61,7 @@ public class HrmsUserDetails implements UserDetails, CurrentUserPrincipal {
         this.active = active;
         this.accountNonLocked = accountNonLocked;
         this.securityVersion = securityVersion;
+        this.mustChangePassword = mustChangePassword;
         this.roleNames = Collections.unmodifiableSet(roleNames);
         this.permissionScopes = Collections.unmodifiableMap(permissionScopes);
         this.authorities = Collections.unmodifiableSet(authorities);
@@ -74,6 +90,11 @@ public class HrmsUserDetails implements UserDetails, CurrentUserPrincipal {
     @Override
     public Integer getSecurityVersion() {
         return securityVersion;
+    }
+
+    @Override
+    public boolean isMustChangePassword() {
+        return mustChangePassword;
     }
 
     @Override

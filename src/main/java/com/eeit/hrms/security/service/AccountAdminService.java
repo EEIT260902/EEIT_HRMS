@@ -101,10 +101,6 @@ public class AccountAdminService {
     @Transactional
     public UserAccountDto createAccount(UserAccountDto.CreateRequest req) {
         String username = req.username().trim();
-        if (userAccountRepository.existsByUsernameIgnoreCase(username)) {
-            throw new BusinessException("帳號名稱「" + username + "」已存在，請改用其他名稱");
-        }
-
         Employee emp = null;
         if (req.employeeId() != null) {
             if (userAccountRepository.existsByEmployee_EmployeeId(req.employeeId())) {
@@ -115,6 +111,10 @@ public class AccountAdminService {
             if (EmploymentStatus.isSeparatedCode(emp.getEmploymentStatus())) {
                 throw new BusinessException("已離退人員無法開通系統帳號");
             }
+            username = emp.getEmployeeNo();
+        }
+        if (userAccountRepository.existsByUsernameIgnoreCase(username)) {
+            throw new BusinessException("帳號名稱「" + username + "」已存在，請改用其他名稱");
         }
 
         List<Role> roles = roleRepository.findAllById(req.roleIds());
@@ -169,6 +169,56 @@ public class AccountAdminService {
         auditLogService.record(operatorId, "USER_ROLES_UPDATE", "SEC",
                 "user_accounts", String.valueOf(userId),
                 "SUCCESS", null, "更新帳號角色：" + user.getUsername());
+        return toDto(saved, roles, grantCount);
+    }
+
+    @Transactional
+    public UserAccountDto updateAccountEmployee(Long userId, UserAccountDto.UpdateEmployeeRequest req) {
+        UserAccount user = userAccountRepository.findByIdWithEmployee(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("查無指定的系統帳號"));
+
+        List<Role> roles = userRoleRepository.findActiveRolesByUserId(userId)
+                .stream()
+                .map(UserRole::getRole)
+                .toList();
+
+        Employee newEmp = null;
+        Long targetEmpId = req != null ? req.employeeId() : null;
+        if (targetEmpId != null) {
+            userAccountRepository.findByEmployee_EmployeeId(targetEmpId).ifPresent(existing -> {
+                if (!Objects.equals(existing.getUserId(), userId)) {
+                    throw new BusinessException("此員工已綁定其他系統帳號（" + existing.getUsername() + "），請勿重複綁定");
+                }
+            });
+            newEmp = employeeRepository.findByIdWithDetails(targetEmpId)
+                    .orElseThrow(() -> new ResourceNotFoundException("查無指定的員工資料"));
+            if (EmploymentStatus.isSeparatedCode(newEmp.getEmploymentStatus())) {
+                throw new BusinessException("已離退人員無法綁定系統帳號");
+            }
+        }
+
+        validateRoleCompatibility(roles, newEmp == null);
+
+        if (newEmp != null) {
+            String empNo = newEmp.getEmployeeNo();
+            if (!user.getUsername().equalsIgnoreCase(empNo)
+                    && userAccountRepository.existsByUsernameIgnoreCase(empNo)) {
+                throw new BusinessException("員工編號帳號「" + empNo + "」已被其他帳號使用");
+            }
+            user.setUsername(empNo);
+        }
+        user.setEmployee(newEmp);
+        user.bumpSecurityVersion();
+        UserAccount saved = userAccountRepository.save(user);
+
+        long grantCount = grantRepository.findActiveGrantsByUserId(userId, LocalDateTime.now()).size();
+        Long operatorId = currentUserProvider.getCurrentUserId();
+        String bindDesc = newEmp != null
+                ? newEmp.getEmployeeNo() + " " + newEmp.getFullName()
+                : "未關聯員工（系統管理帳號）";
+        auditLogService.record(operatorId, "USER_BIND_EMPLOYEE", "SEC",
+                "user_accounts", String.valueOf(userId),
+                "SUCCESS", null, "更新帳號關聯人員：" + user.getUsername() + " -> " + bindDesc);
         return toDto(saved, roles, grantCount);
     }
 
@@ -258,7 +308,6 @@ public class AccountAdminService {
             throw new BusinessException("授權到期時間需晚於目前時間");
         }
 
-        // 若同一權限已有生效中的客製授權，先將舊紀錄標記為已撤銷再建立新設定
         List<UserPermissionGrant> existing = grantRepository.findActiveGrantsByUserId(targetUserId, now);
         for (UserPermissionGrant oldGrant : existing) {
             if (Objects.equals(oldGrant.getPermission().getPermissionId(), perm.getPermissionId())) {

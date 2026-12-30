@@ -3,94 +3,67 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>員工登入 | EEIT HRMS</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <title>員工登入｜EEIT HRMS 企業人資管理系統</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link th:href="@{/css/hrms-theme.css}" rel="stylesheet">
+    <link th:href="@{/css/hrms-theme.css(v=61)}" rel="stylesheet">
 </head>
 <body>
-<div class="login-shell">
-    <div class="warm-minimal-backdrop">
-        <div class="warm-orb orb-apricot"></div>
-        <div class="warm-orb orb-sand"></div>
-        <div class="warm-orb orb-rosewood"></div>
-        <svg class="minimal-lines-svg" viewBox="0 0 1440 900" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M-80 720 C 320 520, 760 840, 1520 320" stroke="rgba(184, 102, 73, 0.16)" stroke-width="1.2"/>
-            <path d="M-60 220 C 420 440, 980 80, 1500 540" stroke="rgba(166, 138, 114, 0.18)" stroke-width="1"/>
-            <circle cx="1120" cy="210" r="190" stroke="rgba(184, 102, 73, 0.11)" stroke-width="1"/>
-        </svg>
-    </div>
+<div class="warm-minimal-backdrop" aria-hidden="true">
+    <div class="warm-orb orb-apricot"></div>
+    <div class="warm-orb orb-sand"></div>
+    <div class="warm-orb orb-rosewood"></div>
+    <svg class="minimal-lines-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none">
+        <path d="M -80 680 C 180 660, 340 460, 320 140" stroke="rgba(176, 122, 92, 0.14)" stroke-width="1"/>
+        <path d="M 1080 940 C 1090 620, 1240 430, 1520 390" stroke="rgba(176, 122, 92, 0.13)" stroke-width="1"/>
+    </svg>
+</div>
 
-    <div class="login-glass-card">
+<div class="login-shell">
+    <div class="login-card">
         <div class="brand-line-row">
             <span class="brand-dash"></span>
-            <span class="brand-tag">Employee &amp; HR Portal</span>
-        </div>
-        <h1 class="h3 fw-bold mb-1">EEIT 人力資源系統</h1>
-        <p class="text-muted small mb-4">請輸入企業帳號與密碼登入系統</p>
-
-        <div th:if="${param.expired}" class="alert alert-warning border-0 small py-2 mb-3">
-            <i class="bi bi-shield-exclamation me-1"></i>
-            登入時效已過期或帳號權限已更新，請重新登入。
-        </div>
-        <div th:if="${param.error}" class="alert alert-danger border-0 small py-2 mb-3">
-            <i class="bi bi-exclamation-circle me-1"></i>
-            <span th:text="${session.SPRING_SECURITY_LAST_EXCEPTION != null ? session.SPRING_SECURITY_LAST_EXCEPTION.message : '帳號或密碼不正確，或帳號目前已停用'}">登入失敗</span>
-        </div>
-        <div th:if="${param.logout}" class="alert alert-success border-0 small py-2 mb-3">
-            <i class="bi bi-check-circle me-1"></i>
-            您已安全登出系統。
+            <span class="brand-tag">ON-PREMISES HRMS · 員工與人資入口</span>
         </div>
 
-        <form id="loginForm" th:action="@{/login}" method="post" novalidate>
+        <h1 class="login-title">EEIT 企業人資管理系統</h1>
+        <p class="login-sub">人事組織、出勤差假、招募任用與薪資工作台</p>
+
+        <div th:if="${param.expired}" class="login-alert login-alert-warn">
+            登入時效已過期或權限已更新，請重新登入。
+        </div>
+        <div th:if="${param.error}" class="login-alert login-alert-error">
+            <span th:text="${session.SPRING_SECURITY_LAST_EXCEPTION != null ? session.SPRING_SECURITY_LAST_EXCEPTION.message : '帳號或密碼錯誤，或帳號已停用／鎖定'}">登入失敗</span>
+        </div>
+        <div th:if="${param.logout}" class="login-alert login-alert-info">
+            已登出系統。
+        </div>
+
+        <form id="loginForm" th:action="@{/login}" method="post" autocomplete="off" novalidate>
             <input type="hidden" name="portalType" value="EMPLOYEE">
-            <div class="mb-3">
-                <label for="username" class="form-label fw-bold small">帳號</label>
-                <div class="input-group">
-                    <span class="input-group-text bg-white bg-opacity-75 border-end-0"><i class="bi bi-person"></i></span>
-                    <input type="text" id="username" name="username" class="form-control border-start-0"
-                           placeholder="請輸入員工帳號" required autofocus>
-                </div>
+            <div class="login-form-group">
+                <label for="username">員工編號</label>
+                <input id="username" name="username" type="text" class="login-form-control"
+                       placeholder="請輸入員工編號" autocomplete="username" required autofocus>
             </div>
-            <div class="mb-4">
-                <label for="password" class="form-label fw-bold small">密碼</label>
-                <div class="input-group">
-                    <span class="input-group-text bg-white bg-opacity-75 border-end-0"><i class="bi bi-key"></i></span>
-                    <input type="password" id="password" name="password" class="form-control border-start-0"
-                           placeholder="請輸入密碼" required>
-                </div>
+            <div class="login-form-group">
+                <label for="password">登入密碼</label>
+                <input id="password" name="password" type="password" class="login-form-control"
+                       placeholder="請輸入密碼" autocomplete="current-password" required>
             </div>
-            <button type="submit" class="btn btn-primary w-100 py-2 fs-6">
-                <i class="bi bi-box-arrow-in-right me-1"></i> 登入系統
-            </button>
+            <button type="submit" class="btn-login-submit">登入個人工作台</button>
         </form>
 
-        <div class="mt-4 pt-3 border-top" style="border-color: rgba(196, 172, 150, 0.38) !important;">
-            <div class="small fw-semibold text-muted mb-2" style="font-size: 0.76rem;">
-                展示測試帳號快速帶入：
-            </div>
-            <div class="d-flex flex-wrap gap-2">
-                <button type="button" class="quick-chip" data-user="hr01" data-pwd="Password@123">
-                    hr01 · 人資專員
-                </button>
-                <button type="button" class="quick-chip" data-user="mgr01" data-pwd="Password@123">
-                    mgr01 · 部門主管
-                </button>
-                <button type="button" class="quick-chip" data-user="emp01" data-pwd="Password@123">
-                    emp01 · 一般員工
-                </button>
-            </div>
-        </div>
-
-        <div class="portal-switch-box">
-            系統管理員請由專屬入口驗證 ·
-            <a th:href="@{/admin/login}" class="portal-switch-link">
-                前往管理員登入 <i class="bi bi-arrow-right-short"></i>
-            </a>
+        <div class="kiosk-link-row">
+            <a th:href="@{/admin/login}" class="admin-entry-link">系統管理員入口 →</a>
         </div>
     </div>
 </div>
-<script th:src="@{/js/hrms-common.js}"></script>
+
+<script th:src="@{/js/hrms-common.js(v=61)}"></script>
 </body>
 </html>

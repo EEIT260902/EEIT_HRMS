@@ -9,9 +9,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 實際以 REQUIRES_NEW 獨立交易寫入 audit_logs 的底層元件。
- */
 @Component
 public class AuditLogWriter {
 

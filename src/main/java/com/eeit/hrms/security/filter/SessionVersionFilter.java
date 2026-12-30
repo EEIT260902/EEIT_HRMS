@@ -12,16 +12,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * 即時踢除過濾器：每次請求比對 DB 的 is_active、account_locked 與 security_version。
- *
- * ⚠️ 注意：此類別「嚴禁」加上 @Component！
- * 必須於 SecurityConfig 中手動 new 並透過 addFilterAfter(..., SecurityContextHolderFilter.class) 掛載，
- * 避免被 Spring Boot 自動註冊為 Servlet 容器全域 Filter 而在 Security 鏈外重複執行或略過。
- */
 public class SessionVersionFilter extends OncePerRequestFilter {
 
     private final UserAccountRepository userAccountRepository;
@@ -60,15 +54,27 @@ public class SessionVersionFilter extends OncePerRequestFilter {
             }
 
             if (!valid) {
-                boolean isSysAdmin = auth.getAuthorities().stream()
-                        .anyMatch(a -> "ROLE_SYS_ADMIN".equals(a.getAuthority()))
-                        || principal.getEmployeeId() == null;
-
                 SecurityContextHolder.clearContext();
                 HttpSession session = request.getSession(false);
                 if (session != null) {
                     session.invalidate();
                 }
+
+                String uri = request.getRequestURI();
+                String accept = request.getHeader("Accept");
+                boolean isApi = (uri != null && uri.startsWith("/api/"))
+                        || (accept != null && accept.contains("application/json") && !accept.contains("text/html"));
+                if (isApi) {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"success\":false,\"message\":\"帳號狀態或權限已變更，請重新登入\",\"data\":null}");
+                    return;
+                }
+
+                boolean isSysAdmin = auth.getAuthorities().stream()
+                        .anyMatch(a -> "ROLE_SYS_ADMIN".equals(a.getAuthority()))
+                        || principal.getEmployeeId() == null;
                 String targetLogin = isSysAdmin ? "/admin/login?expired=true" : "/login?expired=true";
                 response.sendRedirect(request.getContextPath() + targetLogin);
                 return;

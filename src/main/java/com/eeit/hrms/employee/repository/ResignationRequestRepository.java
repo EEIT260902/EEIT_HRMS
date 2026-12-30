@@ -56,4 +56,7 @@ public interface ResignationRequestRepository extends JpaRepository<ResignationR
     boolean existsByEmployee_EmployeeIdAndStatusIn(Long employeeId, Collection<String> statuses);
 
     long countByStatus(String status);
+
+    long countByEmployee_Manager_EmployeeIdAndStatus(Long managerId, String status);
+
 }

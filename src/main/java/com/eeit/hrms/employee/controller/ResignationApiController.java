@@ -31,7 +31,7 @@ public class ResignationApiController {
 
     @PostMapping
     public ApiResponse<ResignationDto> submit(@Valid @RequestBody ResignationDto.SubmitRequest req) {
-        return ApiResponse.ok("離職申請已送出，待直屬主管審核", resignationService.submitMyResignation(req));
+        return ApiResponse.ok("離職申請已送出", resignationService.submitMyResignation(req));
     }
 
     @PostMapping("/{id}/cancel")
@@ -45,7 +45,7 @@ public class ResignationApiController {
                                               @Valid @RequestBody ResignationDto.ReviewRequest req) {
         String msg = "APPROVED".equalsIgnoreCase(req.decision())
                 ? "已核准離職申請"
-                : "已退回離職申請";
+                : "已駁回離職申請";
         return ApiResponse.ok(msg, resignationService.reviewResignation(id, req));
     }
 
@@ -54,6 +54,6 @@ public class ResignationApiController {
     public ApiResponse<ResignationDto> executeTermination(
             @PathVariable Long id,
             @RequestBody(required = false) ResignationDto.ExecuteTerminationRequest req) {
-        return ApiResponse.ok("已完成離職生效作業", resignationService.executeTermination(id, req));
+        return ApiResponse.ok("已辦理離職", resignationService.executeTermination(id, req));
     }
 }

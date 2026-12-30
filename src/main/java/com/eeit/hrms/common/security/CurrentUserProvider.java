@@ -9,9 +9,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
-/**
- * 全組統一登入者資訊提供者（模組 A/B/C/D 業務層統一注入此元件）。
- */
 @Component
 public class CurrentUserProvider {
 

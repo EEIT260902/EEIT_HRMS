@@ -3,9 +3,6 @@ package com.eeit.hrms.common.dto;
 import java.time.LocalDateTime;
 import java.util.Map;
 
-/**
- * 全組共用 RESTful / AJAX 回應封裝。
- */
 public record ApiResponse<T>(
         boolean success,
         String message,
