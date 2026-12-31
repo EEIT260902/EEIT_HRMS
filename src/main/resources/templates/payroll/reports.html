@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://thymeleaf.org"
+      th:replace="~{common/layout :: layout('薪資報表與匯出', ~{::#payrollContent})}">
+<body>
+<div id="payrollContent">
+    <div th:replace="~{payroll/_nav :: tabs('reports')}"></div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <div class="small text-muted fw-semibold">薪資與薪酬 / 財務核帳</div>
+            <h3 class="fw-bold mb-1">薪資報表與匯出</h3>
+            <p class="text-muted small mb-0">依已發布版本彙總；一鍵匯出 UTF-8 CSV 報表供財務核帳使用。</p>
+        </div>
+        <button type="button" class="btn btn-success" onclick="exportCsv()">
+            <i class="bi bi-file-earmark-spreadsheet me-1"></i>匯出 CSV
+        </button>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            <div class="row g-2 align-items-end mb-3">
+                <div class="col-md-4"><input type="text" class="form-control form-control-sm" id="searchInput" placeholder="搜尋員工或週期..." oninput="filterTable()"></div>
+                <div class="col-md-2"><input type="date" class="form-control form-control-sm" id="dateFrom"></div>
+                <div class="col-md-2"><input type="date" class="form-control form-control-sm" id="dateTo"></div>
+                <div class="col-md-2"><button type="button" class="btn btn-sm btn-outline-secondary w-100" onclick="resetFilters()">清除條件</button></div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>員工</th><th>薪資月份</th><th>應發</th><th>扣款</th><th>狀態</th><th class="text-end">操作</th></tr>
+                    </thead>
+                    <tbody id="reportTableBody"></tbody>
+                </table>
+            </div>
+            <div class="mt-3 pt-2 border-top small text-muted" id="recordCount">共 0 筆 · 第 1/1 頁</div>
+        </div>
+    </div>
+
+    <script th:src="@{/js/api/pay-reports.js}"></script>
+</div>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://thymeleaf.org"
+      th:replace="~{common/layout :: layout('批次薪資試算', ~{::#payrollContent})}">
+<body>
+<div id="payrollContent">
+    <div th:replace="~{payroll/_nav :: tabs('simulation')}"></div>
+
+    <div class="mb-3">
+        <div class="small text-muted fw-semibold">薪資與薪酬 / C-05</div>
+        <h3 class="fw-bold mb-1">薪資與扣款試算</h3>
+        <p class="text-muted small mb-0">讀取核薪基準、保險級距與出勤月結產生 DRAFT 薪資草稿清冊。</p>
+    </div>
+
+    <!-- 全員批次試算卡片 -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <div class="small text-primary fw-bold mb-1">BATCH PAYROLL CALCULATION · C-05</div>
+            <h5 class="fw-bold mb-2">一鍵批次試算當月全員薪資</h5>
+            <p class="text-muted small mb-3">自動讀取所有「生效中 (ACTIVE)」員工核薪基準、眷屬自提與勞健保級距，產出全員 DRAFT 草稿清冊。</p>
+            <div class="row g-2 align-items-center mb-3">
+                <div class="col-md-5">
+                    <select class="form-select" id="batchPeriodId"></select>
+                </div>
+                <div class="col-md-auto">
+                    <button type="button" class="btn btn-primary" onclick="runBatchSimulation()">⚡ 執行全員批次試算</button>
+                </div>
+            </div>
+
+            <div id="batchResultArea" class="table-responsive mt-3 pt-3 border-top" hidden>
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>薪資單 ID</th><th>員工姓名</th><th>應發合計</th><th>代扣合計 (含保費)</th><th>實發淨額</th><th>狀態</th></tr>
+                    </thead>
+                    <tbody id="batchDraftTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 單人快速試算 -->
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-3">單人試算條件</h5>
+                    <form onsubmit="runSimulation(event)">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">員工 *</label>
+                                <select class="form-select" id="employeeId">
+                                    <option value="3">王小明 (20250210090000003)</option>
+                                    <option value="2">陳建宏 (20230715090000002)</option>
+                                    <option value="1">林雅婷 (20240301090000001)</option>
+                                    <option value="4">張哲維 (20220315090000004)</option>
+                                    <option value="5">許雅筑 (20220502090000005)</option>
+                                    <option value="6">吳佳穎 (20240603090000006)</option>
+                                    <option value="7">鄭宇軒 (20240415090000007)</option>
+                                    <option value="8">蔡宗翰 (20240902090000008)</option>
+                                    <option value="9">黃詩涵 (20240812090000009)</option>
+                                    <option value="10">周志遠 (20210104090000010)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6"><label class="form-label small fw-semibold">薪資週期 *</label><select class="form-select" id="periodId"></select></div>
+                            <div class="col-md-4"><label class="form-label small fw-semibold">本薪 *</label><input type="number" class="form-control" id="baseAmount" value="56000" required></div>
+                            <div class="col-md-4"><label class="form-label small fw-semibold">津貼 *</label><input type="number" class="form-control" id="allowanceAmount" value="2400" required></div>
+                            <div class="col-md-4"><label class="form-label small fw-semibold">扣款 *</label><input type="number" class="form-control" id="deductionAmount" value="0" required></div>
+                        </div>
+                        <button type="submit" class="btn btn-outline-primary mt-4">試算並檢查來源</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-3">單人試算結果</h5>
+                    <p id="simPlaceholder" class="text-muted small">選擇條件後，在這裡查看應發／扣款／實領明細。</p>
+                    <div id="simResultBox" hidden>
+                        <div class="list-group list-group-flush mb-3">
+                            <div class="list-group-item d-flex justify-content-between px-0"><span>應發合計</span><strong class="text-success" id="resGross">NT$ 0</strong></div>
+                            <div class="list-group-item d-flex justify-content-between px-0"><span>代扣合計</span><strong class="text-danger" id="resDeduction">NT$ 0</strong></div>
+                            <div class="list-group-item d-flex justify-content-between px-0"><span>實發淨額</span><strong class="text-primary fs-5" id="resNet">NT$ 0</strong></div>
+                        </div>
+                        <div class="alert alert-success small mb-0"><strong>快照來源已鎖定：</strong> 系統已自動產生 payslips 與 payslip_items 試算草稿。</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script th:src="@{/js/api/payroll-simulation.js}"></script>
+</div>
+</body>
+</html>

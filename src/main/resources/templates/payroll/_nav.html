@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org">
+<body>
+<div th:fragment="tabs(activeTab)">
+    <!-- 強制觸發 Spring Security 載入 DeferredCsrfToken，確保所有 AJAX POST/DELETE 都有有效 Token -->
+    <form th:action="@{/payroll}" method="post" hidden></form>
+
+    <div class="d-flex flex-wrap gap-2 mb-4 pb-2 border-bottom">
+        <a class="btn btn-sm" th:classappend="${activeTab == 'components' ? 'btn-primary fw-semibold' : 'btn-outline-secondary'}" th:href="@{/payroll/components}">薪資項目</a>
+        <a class="btn btn-sm" th:classappend="${activeTab == 'salary-versions' ? 'btn-primary fw-semibold' : 'btn-outline-secondary'}" th:href="@{/payroll/salary-versions}">員工核薪基準</a>
+        <a class="btn btn-sm" th:classappend="${activeTab == 'insurance-settings' ? 'btn-primary fw-semibold' : 'btn-outline-secondary'}" th:href="@{/payroll/insurance-settings}">眷屬與勞退自提</a>
+        <a class="btn btn-sm" th:classappend="${activeTab == 'brackets' ? 'btn-primary fw-semibold' : 'btn-outline-secondary'}" th:href="@{/payroll/brackets}">勞健保級距</a>
+        <a class="btn btn-sm" th:classappend="${activeTab == 'rates' ? 'btn-primary fw-semibold' : 'btn-outline-secondary'}" th:href="@{/payroll/rates}">保險費率設定</a>
+        <a class="btn btn-sm" th:classappend="${activeTab == 'periods' ? 'btn-primary fw-semibold' : 'btn-outline-secondary'}" th:href="@{/payroll/periods}">薪資週期與結算</a>
+        <a class="btn btn-sm" th:classappend="${activeTab == 'simulation' ? 'btn-primary fw-semibold' : 'btn-outline-secondary'}" th:href="@{/payroll/simulation}">批次薪資試算</a>
+        <a class="btn btn-sm" th:classappend="${activeTab == 'payslips' ? 'btn-primary fw-semibold' : 'btn-outline-secondary'}" th:href="@{/payroll/payslips}">薪資單清冊與發布</a>
+        <a class="btn btn-sm" th:classappend="${activeTab == 'reports' ? 'btn-primary fw-semibold' : 'btn-outline-secondary'}" th:href="@{/payroll/reports}">薪資報表與匯出</a>
+        <a class="btn btn-sm" th:classappend="${activeTab == 'my-pay' ? 'btn-primary fw-semibold' : 'btn-outline-secondary'}" th:href="@{/payroll/my-pay}">我的薪資單</a>
+    </div>
+</div>
+</body>
+</html>
