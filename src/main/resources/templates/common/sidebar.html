@@ -78,7 +78,7 @@
             </button>
             <div class="hrms-nav-group-items">
                 <a class="hrms-nav-link"
-                   title="部門管理"
+                   th:title="${#authorization.expression('hasAuthority(''DEPT_MANAGE'')') ? '部門管理' : '部門架構查詢'}"
                    sec:authorize="hasAnyAuthority('DEPT_READ','DEPT_MANAGE')"
                    th:classappend="${currentUri != null and currentUri.startsWith('/employee/departments') ? 'active' : ''}"
                    th:href="@{/employee/departments}">
@@ -86,7 +86,7 @@
                     <span th:text="${#authorization.expression('hasAuthority(''DEPT_MANAGE'')') ? '部門管理' : '部門架構查詢'}">部門管理</span>
                 </a>
                 <a class="hrms-nav-link"
-                   title="職位管理"
+                   th:title="${#authorization.expression('hasAuthority(''POSITION_MANAGE'')') ? '職位管理' : '職位目錄查詢'}"
                    sec:authorize="hasAnyAuthority('POSITION_READ','POSITION_MANAGE')"
                    th:classappend="${currentUri != null and currentUri.startsWith('/employee/positions') ? 'active' : ''}"
                    th:href="@{/employee/positions}">

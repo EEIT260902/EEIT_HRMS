@@ -39,6 +39,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -173,6 +174,12 @@ public class EmployeeService {
 
     public EmployeeAnalyticsDto buildAnalytics(List<EmployeeSummaryDto> employees,
                                                List<DepartmentDto> activeDepartments) {
+        return buildAnalytics(employees, activeDepartments, List.of());
+    }
+
+    public EmployeeAnalyticsDto buildAnalytics(List<EmployeeSummaryDto> employees,
+                                               List<DepartmentDto> activeDepartments,
+                                               List<JobHistoryDto> companyHistories) {
         long total = employees.size();
         long working = 0;
         long regular = 0;
@@ -213,13 +220,40 @@ public class EmployeeService {
             }
         }
 
-        long denom = total > 0 ? total : 1;
-        int regularPct = (int) Math.round(regular * 100.0 / denom);
-        int probationPct = (int) Math.round(probation * 100.0 / denom);
-        int flexiblePct = (int) Math.round(flexible * 100.0 / denom);
-        int otherPct = Math.max(0, 100 - regularPct - probationPct - flexiblePct);
+        int regularPct = 0;
+        int probationPct = 0;
+        int flexiblePct = 0;
+        int otherPct = 0;
+        if (working > 0) {
+            regularPct = (int) Math.round(regular * 100.0 / working);
+            probationPct = (int) Math.round(probation * 100.0 / working);
+            flexiblePct = (int) Math.round(flexible * 100.0 / working);
+            otherPct = otherRoster > 0
+                    ? Math.max(0, 100 - regularPct - probationPct - flexiblePct)
+                    : 0;
+        }
 
         int cardPct = working > 0 ? (int) Math.round(cardBound * 100.0 / working) : 0;
+
+        YearMonth currentMonth = YearMonth.now(TAIPEI_ZONE);
+        List<JobHistoryDto> histories = companyHistories != null ? companyHistories : List.of();
+        long totalHistories = histories.size();
+        long monthlyChanges = 0;
+        long monthlyHires = 0;
+        long monthlyTransfers = 0;
+        long monthlySeparations = 0;
+        for (JobHistoryDto h : histories) {
+            if (h.effectiveDate() != null && YearMonth.from(h.effectiveDate()).equals(currentMonth)) {
+                monthlyChanges++;
+                if ("HIRE".equals(h.changeType())) {
+                    monthlyHires++;
+                } else if ("TERMINATION".equals(h.changeType())) {
+                    monthlySeparations++;
+                } else {
+                    monthlyTransfers++;
+                }
+            }
+        }
 
         List<EmployeeAnalyticsDto.DeptBarItem> bars = new ArrayList<>();
         for (DepartmentDto d : activeDepartments) {
@@ -231,7 +265,9 @@ public class EmployeeService {
         return new EmployeeAnalyticsDto(
                 total, working, regular, probation, flexible, otherRoster, separated,
                 regularPct, probationPct, flexiblePct, otherPct,
-                cardBound, cardPct, bars, directReports
+                cardBound, cardPct,
+                monthlyChanges, monthlyHires, monthlyTransfers, monthlySeparations, totalHistories,
+                bars, directReports
         );
     }
 

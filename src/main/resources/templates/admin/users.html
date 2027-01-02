@@ -480,12 +480,13 @@
                 const res = await HrmsCommon.apiFetch(`/api/admin/users/${uid}/permissions`);
                 const data = res.data;
 
+                const esc = HrmsCommon.escapeHtml;
                 const inheritedEntries = Object.entries(data.roleInheritedScopes || {});
                 if (!inheritedEntries.length) {
                     summaryEl.textContent = '目前角色無預設功能權限';
                 } else {
                     summaryEl.innerHTML = inheritedEntries.map(([pid, sc]) =>
-                        `<span class="badge badge-soft-neutral me-1 mb-1">${permNameById[pid] || pid}（${SCOPE_LABELS[sc] || sc}）</span>`
+                        `<span class="badge badge-soft-neutral me-1 mb-1">${esc(permNameById[pid] || pid)}（${esc(SCOPE_LABELS[sc] || sc)}）</span>`
                     ).join('');
                 }
 
@@ -498,20 +499,23 @@
                 tbody.innerHTML = grants.map(g => `
                     <tr>
                         <td>
-                            <div class="fw-semibold small">${g.permissionName}</div>
-                            <small class="text-muted font-monospace">[${g.moduleCode}] ${g.permissionCode}</small>
+                            <div class="fw-semibold small">${esc(g.permissionName)}</div>
+                            <small class="text-muted font-monospace">[${esc(g.moduleCode)}] ${esc(g.permissionCode)}</small>
                         </td>
-                        <td><span class="badge bg-theme-soft">${SCOPE_LABELS[g.dataScope] || g.dataScope}</span></td>
-                        <td class="small">${(g.validUntil || '').replace('T', ' ').slice(0, 16)}</td>
-                        <td class="small text-muted">${g.reason}</td>
+                        <td><span class="badge bg-theme-soft">${esc(SCOPE_LABELS[g.dataScope] || g.dataScope)}</span></td>
+                        <td class="small">${esc((g.validUntil || '').replace('T', ' ').slice(0, 16))}</td>
+                        <td class="small text-muted">${esc(g.reason)}</td>
                         <td class="text-end">
                             ${isSelf ? '' : `<button type="button" class="btn btn-sm btn-outline-warning"
-                                onclick="revokeCustomGrant(${uid}, ${g.grantId}, '${g.permissionName}')">撤銷授權</button>`}
+                                data-uid="${esc(uid)}"
+                                data-gid="${esc(g.grantId)}"
+                                data-pname="${esc(g.permissionName)}"
+                                onclick="revokeCustomGrant(this.dataset.uid, this.dataset.gid, this.dataset.pname)">撤銷授權</button>`}
                         </td>
                     </tr>
                 `).join('');
             } catch (err) {
-                tbody.innerHTML = `<tr><td colspan="5" class="text-center py-3 text-danger small">${err.message}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center py-3 text-danger small">${HrmsCommon.escapeHtml(err.message)}</td></tr>`;
             }
         }
 

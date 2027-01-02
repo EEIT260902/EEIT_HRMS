@@ -55,6 +55,9 @@ public class NotificationCenterService {
         List<NotificationItemDto> items = new ArrayList<>();
         Long userId = principal.getUserId();
         Long empId = principal.getEmployeeId();
+        EmployeeSummaryDto selfEmp = empId != null
+                ? employeeQueryService.findEmployeeById(empId).orElse(null)
+                : null;
 
         if (currentUserProvider.hasAuthority("USER_MANAGE") || currentUserProvider.hasAuthority("ROLE_MANAGE")) {
             long actionableSensitive = sensitivePermissionService.countActionableRequests();
@@ -90,6 +93,9 @@ public class NotificationCenterService {
             long pendingResign = 0;
             if (currentUserProvider.hasAuthority("RESIGNATION_EXECUTE") || reviewScope == DataScope.ALL) {
                 pendingResign = resignationRepository.countByStatus("PENDING");
+            } else if (reviewScope == DataScope.ASSIGNED && empId != null) {
+                Long deptId = selfEmp != null ? selfEmp.departmentId() : null;
+                pendingResign = resignationRepository.countByAssignedScopeAndStatus(empId, deptId, "PENDING");
             } else if (reviewScope == DataScope.DIRECT_REPORTS && empId != null) {
                 pendingResign = resignationRepository.countByEmployee_Manager_EmployeeIdAndStatus(empId, "PENDING");
             }
@@ -147,7 +153,6 @@ public class NotificationCenterService {
                 }
             }
 
-            EmployeeSummaryDto selfEmp = employeeQueryService.findEmployeeById(empId).orElse(null);
             if (selfEmp != null && (selfEmp.emergencyContactPhone() == null || selfEmp.emergencyContactPhone().isBlank())) {
                 items.add(new NotificationItemDto(
                         "self-emg-contact-" + empId,
@@ -167,7 +172,7 @@ public class NotificationCenterService {
                     "帳號安全",
                     "請變更初始密碼",
                     "首次登入請立即設定新密碼。",
-                    "/employee/profile",
+                    empId != null ? "/employee/profile" : "/admin",
                     "warning",
                     "bi-shield-lock"
             ));

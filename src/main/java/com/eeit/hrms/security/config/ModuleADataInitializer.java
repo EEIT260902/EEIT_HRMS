@@ -76,6 +76,7 @@ public class ModuleADataInitializer implements ApplicationRunner {
         if (roleRepository.count() > 0 || userAccountRepository.count() > 0) {
             ensureSecondAdminAccountExists();
             ensureHrAnalyticsPermissionExists();
+            syncOrgGovernancePermissions();
             return;
         }
         log.info("偵測到 HRMSDB 尚無初始權限與帳號，開始建立模組 A 預設種子資料...");
@@ -139,9 +140,7 @@ public class ModuleADataInitializer implements ApplicationRunner {
 
         Role hrRole = createRole("HR_SPECIALIST", "人事與考勤人員", true);
         grant(hrRole, perms, "DEPT_READ", "ALL");
-        grant(hrRole, perms, "DEPT_MANAGE", "ALL");
         grant(hrRole, perms, "POSITION_READ", "ALL");
-        grant(hrRole, perms, "POSITION_MANAGE", "ALL");
         grant(hrRole, perms, "EMPLOYEE_READ", "ALL");
         grant(hrRole, perms, "EMPLOYEE_MANAGE", "ALL");
         grant(hrRole, perms, "RESIGNATION_REVIEW", "ALL");
@@ -160,7 +159,9 @@ public class ModuleADataInitializer implements ApplicationRunner {
 
         Role hrMgrRole = createRole("HR_MANAGER", "人事主管", true);
         grant(hrMgrRole, perms, "DEPT_READ", "ALL");
+        grant(hrMgrRole, perms, "DEPT_MANAGE", "ALL");
         grant(hrMgrRole, perms, "POSITION_READ", "ALL");
+        grant(hrMgrRole, perms, "POSITION_MANAGE", "ALL");
         grant(hrMgrRole, perms, "EMPLOYEE_READ", "ALL");
         grant(hrMgrRole, perms, "HR_ANALYTICS_READ", "ALL");
         grant(hrMgrRole, perms, "RESIGNATION_REVIEW", "ALL");
@@ -190,7 +191,9 @@ public class ModuleADataInitializer implements ApplicationRunner {
 
         Role gmRole = createRole("GENERAL_MANAGER", "總經理", true);
         grant(gmRole, perms, "DEPT_READ", "ALL");
+        grant(gmRole, perms, "DEPT_MANAGE", "ALL");
         grant(gmRole, perms, "POSITION_READ", "ALL");
+        grant(gmRole, perms, "POSITION_MANAGE", "ALL");
         grant(gmRole, perms, "EMPLOYEE_READ", "ALL");
         grant(gmRole, perms, "HR_ANALYTICS_READ", "ALL");
         grant(gmRole, perms, "RESIGNATION_REVIEW", "ALL");
@@ -369,6 +372,42 @@ public class ModuleADataInitializer implements ApplicationRunner {
                 );
             }
             log.info("已自動補齊 HR_ANALYTICS_READ 權限並授權予管理層角色（HR_MANAGER、GENERAL_MANAGER）。");
+        }
+    }
+
+    private void syncOrgGovernancePermissions() {
+        java.util.Set<String> orgManageCodes = java.util.Set.of("DEPT_MANAGE", "POSITION_MANAGE");
+
+        roleRepository.findByRoleCodeIgnoreCase("HR_SPECIALIST").ifPresent(hrRole -> {
+            java.util.List<RolePermission> toRemove = rolePermissionRepository
+                    .findByRoleIdWithPermission(hrRole.getRoleId())
+                    .stream()
+                    .filter(rp -> rp.getPermission() != null
+                            && orgManageCodes.contains(rp.getPermission().getPermissionCode().toUpperCase()))
+                    .toList();
+            if (!toRemove.isEmpty()) {
+                rolePermissionRepository.deleteAll(toRemove);
+                rolePermissionRepository.flush();
+                log.info("已從 HR_SPECIALIST 收回組織架構治理權限（DEPT_MANAGE、POSITION_MANAGE）。");
+            }
+        });
+
+        for (String permCode : java.util.List.of("DEPT_MANAGE", "POSITION_MANAGE")) {
+            permissionRepository.findByPermissionCodeIgnoreCase(permCode).ifPresent(perm -> {
+                for (String roleCode : java.util.List.of("HR_MANAGER", "GENERAL_MANAGER")) {
+                    roleRepository.findByRoleCodeIgnoreCase(roleCode).ifPresent(role -> {
+                        boolean alreadyGranted = rolePermissionRepository
+                                .findByRoleIdWithPermission(role.getRoleId())
+                                .stream()
+                                .anyMatch(rp -> rp.getPermission() != null
+                                        && perm.getPermissionId().equals(rp.getPermission().getPermissionId()));
+                        if (!alreadyGranted) {
+                            rolePermissionRepository.save(new RolePermission(role, perm, "ALL", null));
+                            log.info("已補授 {} 權限予管理層角色 {}。", permCode, roleCode);
+                        }
+                    });
+                }
+            });
         }
     }
 

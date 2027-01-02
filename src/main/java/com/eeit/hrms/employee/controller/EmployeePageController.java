@@ -4,6 +4,7 @@ import com.eeit.hrms.common.security.CurrentUserProvider;
 import com.eeit.hrms.employee.dto.DepartmentDto;
 import com.eeit.hrms.employee.dto.EmployeeSummaryDto;
 import com.eeit.hrms.employee.dto.EmploymentStatus;
+import com.eeit.hrms.employee.dto.JobHistoryDto;
 import com.eeit.hrms.employee.service.DepartmentService;
 import com.eeit.hrms.employee.service.EmployeeQueryService;
 import com.eeit.hrms.employee.service.EmployeeService;
@@ -63,14 +64,16 @@ public class EmployeePageController {
     public String employeesPage(@RequestParam(defaultValue = "employees") String tab, Model model) {
         List<EmployeeSummaryDto> visibleEmployees = employeeService.findVisibleEmployees();
         List<DepartmentDto> activeDepartments = employeeQueryService.findActiveDepartments();
+        List<JobHistoryDto> companyHistories = employeeService.findVisibleCompanyHistories(visibleEmployees);
+        boolean canManageEmp = currentUserProvider.hasAuthority("EMPLOYEE_MANAGE");
 
         model.addAttribute("activeTab", tab);
         model.addAttribute("employees", visibleEmployees);
-        model.addAttribute("analytics", employeeService.buildAnalytics(visibleEmployees, activeDepartments));
-        model.addAttribute("companyHistories", employeeService.findVisibleCompanyHistories(visibleEmployees));
+        model.addAttribute("analytics", employeeService.buildAnalytics(visibleEmployees, activeDepartments, companyHistories));
+        model.addAttribute("companyHistories", companyHistories);
         model.addAttribute("activeDepartments", activeDepartments);
-        model.addAttribute("activePositions", employeeQueryService.findActivePositions());
-        model.addAttribute("activeManagers", employeeQueryService.findActiveEmployees());
+        model.addAttribute("activePositions", canManageEmp ? employeeQueryService.findActivePositions() : List.of());
+        model.addAttribute("activeManagers", canManageEmp ? employeeQueryService.findActiveEmployees() : List.of());
         model.addAttribute("allStatuses", EmploymentStatus.values());
         model.addAttribute("editableStatuses", Arrays.stream(EmploymentStatus.values())
                 .filter(s -> !s.isSeparated())

@@ -88,6 +88,10 @@ public class DepartmentService {
         dept.setLocation(trimToNull(req.location()));
         Department saved = departmentRepository.save(dept);
 
+        auditLogService.record(currentUserProvider.getCurrentUserId(),
+                "DEPT_UPDATE", "EMP", "departments", String.valueOf(saved.getDepartmentId()),
+                "SUCCESS", null, "更新部門資料：" + saved.getDepartmentCode() + " " + saved.getDepartmentName());
+
         long activeCount = employeeRepository.countByDepartment_DepartmentIdAndEmploymentStatusNotIn(
                 id, EmploymentStatus.SEPARATED_CODES);
         return EmployeeMapper.toDepartmentDto(saved, activeCount);

@@ -16,6 +16,15 @@ const HrmsCommon = (() => {
         lastY: 0
     };
 
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     function getCsrfHeaders() {
         const tokenMeta = document.querySelector('meta[name="_csrf"]');
         const headerMeta = document.querySelector('meta[name="_csrf_header"]');
@@ -377,7 +386,7 @@ const HrmsCommon = (() => {
         if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
             return '電子郵件格式不正確，請重新確認';
         }
-        if (phone && !/^[0-9+\-\s()]{8,20}$/.test(phone.trim())) {
+        if (phone && !/^[0-9+\-\s()]{7,30}$/.test(phone.trim())) {
             return '聯絡電話格式不正確';
         }
         if (cardUid && !/^[A-Za-z0-9_-]{4,50}$/.test(cardUid.trim())) {
@@ -644,6 +653,7 @@ const HrmsCommon = (() => {
     });
 
     return {
+        escapeHtml,
         getCsrfHeaders,
         apiFetch,
         showToast,

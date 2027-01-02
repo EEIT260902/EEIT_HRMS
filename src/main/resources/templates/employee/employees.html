@@ -55,29 +55,31 @@
 
         <div class="col-lg-4">
             <div class="hrms-card h-100">
-                <div class="hrms-card-body d-flex align-items-center justify-content-between gap-3"
-                     th:with="regRatio=${analytics.workingRosterCount > 0 ? T(java.lang.Math).round(analytics.regularCount * 100.0 / analytics.workingRosterCount) : 0}">
+                <div class="hrms-card-body d-flex flex-column justify-content-between">
                     <div>
-                        <div class="small fw-bold text-muted mb-1">在冊正職人員佔比</div>
-                        <div class="h3 fw-bold mb-1" th:text="${regRatio + '%'}">0%</div>
-                        <div class="small text-muted">
-                            正職 <strong th:text="${analytics.regularCount}">0</strong> ／ 在冊 <span th:text="${analytics.workingRosterCount}">0</span> 人
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small fw-bold text-muted">本月職務異動</span>
+                            <span class="badge bg-theme-soft" th:text="${'累計 ' + analytics.totalHistoryCount + ' 筆'}">累計 0 筆</span>
                         </div>
-                        <div class="small text-muted mt-1" th:if="${analytics.separatedCount > 0}">
-                            離職／退休歷史檔案：<span th:text="${analytics.separatedCount}">0</span> 筆
+                        <div class="d-flex align-items-baseline gap-2 mb-2">
+                            <span class="h3 fw-bold mb-0" th:text="${analytics.monthlyChangeCount}">0</span>
+                            <span class="small text-muted">筆本月生效異動</span>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-3 small">
+                            <span><span class="text-muted">新進到職</span> <strong class="ms-1" th:text="${analytics.monthlyHireCount}">0</strong></span>
+                            <span><span class="text-muted">職務調動／晉升</span> <strong class="ms-1" th:text="${analytics.monthlyTransferCount}">0</strong></span>
+                            <span><span class="text-muted">離退生效</span> <strong class="ms-1" th:text="${analytics.monthlySeparationCount}">0</strong></span>
                         </div>
                     </div>
-                    <div class="position-relative d-inline-flex align-items-center justify-content-center">
-                        <svg class="donut-ring-svg" viewBox="0 0 84 84">
-                            <circle cx="42" cy="42" r="34" fill="none"
-                                    stroke="var(--hrms-surface-alt)" stroke-width="9"></circle>
-                            <circle cx="42" cy="42" r="34" fill="none"
-                                    stroke="var(--hrms-primary)" stroke-width="9"
-                                    stroke-linecap="round"
-                                    pathLength="100"
-                                    th:attr="stroke-dasharray=${regRatio + ' 100'}"></circle>
-                        </svg>
-                        <i class="bi bi-person-check text-theme-primary position-absolute fs-5"></i>
+                    <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
+                        <span class="small text-muted">
+                            累計異動紀錄 <strong th:text="${analytics.totalHistoryCount}">0</strong> 筆
+                        </span>
+                        <button type="button"
+                                class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold text-theme-primary"
+                                onclick="jumpToHistoryTab()">
+                            查看異動總表 →
+                        </button>
                     </div>
                 </div>
             </div>
@@ -419,7 +421,8 @@
         </div>
     </div>
 
-    <div class="modal fade" id="empModal" tabindex="-1" aria-hidden="true">
+    <div sec:authorize="hasAuthority('EMPLOYEE_MANAGE')"
+         class="modal fade" id="empModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg">
             <form id="empForm" class="modal-content needs-validation" novalidate>
                 <div class="modal-header">
@@ -650,8 +653,10 @@
     </div>
 
     <script>
-        const empModal = new bootstrap.Modal(document.getElementById('empModal'));
-        const historyModal = new bootstrap.Modal(document.getElementById('historyModal'));
+        const empModalEl = document.getElementById('empModal');
+        const empModal = empModalEl ? new bootstrap.Modal(empModalEl) : null;
+        const historyModalEl = document.getElementById('historyModal');
+        const historyModal = historyModalEl ? new bootstrap.Modal(historyModalEl) : null;
         let empNoManuallyEdited = false;
 
         const CHANGE_TYPE_LABELS = {
@@ -662,19 +667,33 @@
             TERMINATION: '離退生效'
         };
 
-        document.getElementById('empNo').addEventListener('input', () => {
-            empNoManuallyEdited = document.getElementById('empNo').value.trim().length > 0;
-        });
+        const empNoInput = document.getElementById('empNo');
+        if (empNoInput) {
+            empNoInput.addEventListener('input', () => {
+                empNoManuallyEdited = empNoInput.value.trim().length > 0;
+            });
+        }
+
+        function jumpToHistoryTab() {
+            const tabBtn = document.getElementById('tab-history-btn');
+            if (!tabBtn) return;
+            bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+            const tabNav = document.getElementById('empDirectoryTabs') || tabBtn;
+            tabNav.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
 
         async function refreshPreviewEmployeeNo(force = false) {
-            const isEdit = !!document.getElementById('empId').value;
+            const empIdEl = document.getElementById('empId');
+            const empNoEl = document.getElementById('empNo');
+            if (!empIdEl || !empNoEl) return;
+            const isEdit = !!empIdEl.value;
             if (isEdit && !force) return;
             if (!force && empNoManuallyEdited) return;
 
             try {
                 const res = await HrmsCommon.apiFetch('/api/employee/employees/preview-no');
                 if (res.data && res.data.employeeNo) {
-                    document.getElementById('empNo').value = res.data.employeeNo;
+                    empNoEl.value = res.data.employeeNo;
                     empNoManuallyEdited = false;
                 }
             } catch (err) {
@@ -732,11 +751,7 @@
         };
 
         function escapeOrgHtml(str) {
-            return String(str || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
+            return HrmsCommon.escapeHtml(str);
         }
 
         function initOrgChart() {
@@ -1046,6 +1061,7 @@
 
         function openCreateModal() {
             const form = document.getElementById('empForm');
+            if (!form || !empModal) return;
             form.reset();
             form.classList.remove('was-validated');
             empNoManuallyEdited = false;
@@ -1066,10 +1082,12 @@
         const openCreateEmpModal = openCreateModal;
 
         async function openEditModal(id, focusTransfer = false) {
+            const form = document.getElementById('empForm');
+            if (!form || !empModal) return;
             try {
                 const res = await HrmsCommon.apiFetch(`/api/employee/employees/${id}`);
                 const e = res.data;
-                document.getElementById('empForm').classList.remove('was-validated');
+                form.classList.remove('was-validated');
                 empNoManuallyEdited = true;
                 document.getElementById('empId').value = e.employeeId;
                 document.getElementById('empNo').value = e.employeeNo;
@@ -1114,53 +1132,56 @@
             openEditModal(id, true);
         }
 
-        document.getElementById('empForm').addEventListener('submit', async (ev) => {
-            ev.preventDefault();
-            if (!ev.target.checkValidity()) return;
+        const empForm = document.getElementById('empForm');
+        if (empForm) {
+            empForm.addEventListener('submit', async (ev) => {
+                ev.preventDefault();
+                if (!ev.target.checkValidity()) return;
 
-            const id = document.getElementById('empId').value;
-            const mgrVal = document.getElementById('empMgrId').value;
-            const selectedGender = document.querySelector('input[name="empGender"]:checked');
-            const payload = {
-                employeeNo: document.getElementById('empNo').value.trim(),
-                fullName: document.getElementById('empName').value.trim(),
-                gender: selectedGender ? selectedGender.value : 'MALE',
-                employmentStatus: document.getElementById('empStatus').value,
-                email: document.getElementById('empEmail').value.trim(),
-                phone: document.getElementById('empPhone').value.trim(),
-                hireDate: document.getElementById('empHireDate').value,
-                departmentId: Number(document.getElementById('empDeptId').value),
-                positionId: Number(document.getElementById('empPosId').value),
-                managerId: mgrVal ? Number(mgrVal) : null,
-                cardUid: null,
-                emergencyContactName: document.getElementById('empEmgName').value.trim(),
-                emergencyContactRelation: document.getElementById('empEmgRel').value.trim(),
-                emergencyContactPhone: document.getElementById('empEmgPhone').value.trim(),
-                changeType: document.getElementById('empChangeType').value,
-                effectiveDate: document.getElementById('empEffectiveDate').value || null,
-                changeReason: document.getElementById('empChangeReason').value.trim(),
-                createAccount: !id && document.getElementById('empCreateAccount').checked,
-                initialUsername: null,
-                initialPassword: null
-            };
+                const id = document.getElementById('empId').value;
+                const mgrVal = document.getElementById('empMgrId').value;
+                const selectedGender = document.querySelector('input[name="empGender"]:checked');
+                const payload = {
+                    employeeNo: document.getElementById('empNo').value.trim(),
+                    fullName: document.getElementById('empName').value.trim(),
+                    gender: selectedGender ? selectedGender.value : 'MALE',
+                    employmentStatus: document.getElementById('empStatus').value,
+                    email: document.getElementById('empEmail').value.trim(),
+                    phone: document.getElementById('empPhone').value.trim(),
+                    hireDate: document.getElementById('empHireDate').value,
+                    departmentId: Number(document.getElementById('empDeptId').value),
+                    positionId: Number(document.getElementById('empPosId').value),
+                    managerId: mgrVal ? Number(mgrVal) : null,
+                    cardUid: null,
+                    emergencyContactName: document.getElementById('empEmgName').value.trim(),
+                    emergencyContactRelation: document.getElementById('empEmgRel').value.trim(),
+                    emergencyContactPhone: document.getElementById('empEmgPhone').value.trim(),
+                    changeType: document.getElementById('empChangeType').value,
+                    effectiveDate: document.getElementById('empEffectiveDate').value || null,
+                    changeReason: document.getElementById('empChangeReason').value.trim(),
+                    createAccount: !id && document.getElementById('empCreateAccount').checked,
+                    initialUsername: null,
+                    initialPassword: null
+                };
 
-            const fieldErr = HrmsCommon.validateEmployeeFields(payload);
-            if (fieldErr) {
-                HrmsCommon.showToast(fieldErr, 'warning');
-                return;
-            }
+                const fieldErr = HrmsCommon.validateEmployeeFields(payload);
+                if (fieldErr) {
+                    HrmsCommon.showToast(fieldErr, 'warning');
+                    return;
+                }
 
-            try {
-                const res = await HrmsCommon.apiFetch(
-                    id ? `/api/employee/employees/${id}` : '/api/employee/employees',
-                    { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) }
-                );
-                HrmsCommon.showToast(res.message);
-                setTimeout(() => window.location.reload(), 550);
-            } catch (err) {
-                HrmsCommon.showToast(err.message, 'danger');
-            }
-        });
+                try {
+                    const res = await HrmsCommon.apiFetch(
+                        id ? `/api/employee/employees/${id}` : '/api/employee/employees',
+                        { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) }
+                    );
+                    HrmsCommon.showToast(res.message);
+                    setTimeout(() => window.location.reload(), 550);
+                } catch (err) {
+                    HrmsCommon.showToast(err.message, 'danger');
+                }
+            });
+        }
 
         const csvForm = document.getElementById('csvImportForm');
         if (csvForm) {
@@ -1194,7 +1215,7 @@
             document.getElementById('historyModalTitle').textContent = `職務異動紀錄 - ${empNo} ${empName}`;
             const tbody = document.getElementById('historyTableBody');
             tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">資料讀取中...</td></tr>';
-            historyModal.show();
+            historyModal?.show();
 
             try {
                 const res = await HrmsCommon.apiFetch(`/api/employee/employees/${empId}/histories`);
@@ -1203,23 +1224,24 @@
                     tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">尚無異動紀錄</td></tr>';
                     return;
                 }
+                const esc = HrmsCommon.escapeHtml;
                 const fmtDiff = (oldV, newV) => {
-                    if (!oldV && newV) return `<span class="fw-medium">${newV}</span>`;
-                    if (oldV === newV) return `<span class="text-muted">${newV || '-'}</span>`;
-                    return `<span class="text-muted">${oldV || '無'}</span> <i class="bi bi-arrow-right mx-1 text-theme-primary"></i> <span class="fw-semibold">${newV || '無'}</span>`;
+                    if (!oldV && newV) return `<span class="fw-medium">${esc(newV)}</span>`;
+                    if (oldV === newV) return `<span class="text-muted">${esc(newV || '-')}</span>`;
+                    return `<span class="text-muted">${esc(oldV || '無')}</span> <i class="bi bi-arrow-right mx-1 text-theme-primary"></i> <span class="fw-semibold">${esc(newV || '無')}</span>`;
                 };
                 tbody.innerHTML = list.map(h => `
                     <tr>
-                        <td>${h.effectiveDate}</td>
-                        <td><span class="badge badge-soft-neutral">${CHANGE_TYPE_LABELS[h.changeType] || h.changeType}</span></td>
+                        <td>${esc(h.effectiveDate || '')}</td>
+                        <td><span class="badge badge-soft-neutral">${esc(CHANGE_TYPE_LABELS[h.changeType] || h.changeType || '')}</span></td>
                         <td class="small">${fmtDiff(h.oldDepartmentName, h.newDepartmentName)}</td>
                         <td class="small">${fmtDiff(h.oldPositionName, h.newPositionName)}</td>
                         <td class="small">${fmtDiff(h.oldManagerName, h.newManagerName)}</td>
-                        <td class="small text-muted">${h.reason || '-'}</td>
+                        <td class="small text-muted">${esc(h.reason || '-')}</td>
                     </tr>
                 `).join('');
             } catch (err) {
-                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger">${err.message}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger">${HrmsCommon.escapeHtml(err.message)}</td></tr>`;
             }
         }
     </script>

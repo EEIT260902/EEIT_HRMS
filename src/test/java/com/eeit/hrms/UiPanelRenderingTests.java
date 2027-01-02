@@ -157,12 +157,16 @@ class UiPanelRenderingTests {
         when(employeeQueryService.findEmployeeById(3L)).thenReturn(Optional.of(regEmp));
         when(notificationCenterService.buildNotificationsForCurrentUser(any())).thenReturn(List.of());
         when(employeeService.findVisibleEmployees()).thenReturn(List.of(hrEmp, regEmp));
-        when(employeeService.buildAnalytics(any(), any())).thenReturn(new EmployeeAnalyticsDto(
+        when(employeeService.findVisibleCompanyHistories(any())).thenReturn(List.of());
+        EmployeeAnalyticsDto sampleAnalytics = new EmployeeAnalyticsDto(
                 2, 2, 2, 0, 0, 0, 0,
                 100, 0, 0, 0, 2, 100,
+                1, 1, 0, 0, 2,
                 List.of(new EmployeeAnalyticsDto.DeptBarItem("HR", "人力資源部", 1, 50)),
                 Map.of()
-        ));
+        );
+        when(employeeService.buildAnalytics(any(), any())).thenReturn(sampleAnalytics);
+        when(employeeService.buildAnalytics(any(), any(), any())).thenReturn(sampleAnalytics);
         when(employeeService.getCurrentEmployeeProfile()).thenReturn(hrEmp);
         when(employeeService.getJobHistories(1L)).thenReturn(List.of());
         when(resignationService.findVisibleRequests()).thenReturn(List.of());
@@ -174,15 +178,13 @@ class UiPanelRenderingTests {
                         "EMPLOYEE_READ", DataScope.ALL,
                         "EMPLOYEE_MANAGE", DataScope.ALL,
                         "DEPT_READ", DataScope.ALL,
-                        "DEPT_MANAGE", DataScope.ALL,
                         "POSITION_READ", DataScope.ALL,
-                        "POSITION_MANAGE", DataScope.ALL,
                         "RESIGNATION_REVIEW", DataScope.ALL,
                         "RESIGNATION_EXECUTE", DataScope.ALL,
                         "ATTENDANCE_MANAGE", DataScope.ALL
                 ),
                 "ROLE_HR_SPECIALIST", "EMPLOYEE_READ", "EMPLOYEE_MANAGE",
-                "DEPT_READ", "DEPT_MANAGE", "POSITION_READ", "POSITION_MANAGE",
+                "DEPT_READ", "POSITION_READ",
                 "RESIGNATION_REVIEW", "RESIGNATION_EXECUTE", "ATTENDANCE_MANAGE"
         );
 
@@ -214,22 +216,45 @@ class UiPanelRenderingTests {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("orgChartSearchInput")))
                 .andExpect(content().string(containsString("orgTreeCanvas")))
-                .andExpect(content().string(not(containsString("在冊正職人員佔比"))))
+                .andExpect(content().string(containsString("id=\"empModal\"")))
+                .andExpect(content().string(not(containsString("本月職務異動"))))
                 .andExpect(content().string(not(containsString("theme-admin-obsidian"))));
 
         HrmsUserDetails hrMgrPrincipal = buildPrincipal(
                 9L, 1L, "20220502090000005", "許雅筑",
                 Set.of("人事主管"),
-                Map.of("EMPLOYEE_READ", DataScope.ALL, "HR_ANALYTICS_READ", DataScope.ALL),
-                "ROLE_HR_MANAGER", "EMPLOYEE_READ", "HR_ANALYTICS_READ"
+                Map.of(
+                        "DEPT_READ", DataScope.ALL,
+                        "DEPT_MANAGE", DataScope.ALL,
+                        "POSITION_READ", DataScope.ALL,
+                        "POSITION_MANAGE", DataScope.ALL,
+                        "EMPLOYEE_READ", DataScope.ALL,
+                        "HR_ANALYTICS_READ", DataScope.ALL
+                ),
+                "ROLE_HR_MANAGER", "DEPT_READ", "DEPT_MANAGE",
+                "POSITION_READ", "POSITION_MANAGE", "EMPLOYEE_READ", "HR_ANALYTICS_READ"
         );
         mockMvc.perform(get("/employee/employees").with(user(hrMgrPrincipal)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("donut-ring-svg")))
-                .andExpect(content().string(containsString("在冊正職人員佔比")));
+                .andExpect(content().string(containsString("本月職務異動")))
+                .andExpect(content().string(containsString("查看異動總表")))
+                .andExpect(content().string(not(containsString("在冊正職人員佔比"))))
+                .andExpect(content().string(not(containsString("id=\"empModal\""))));
 
-        mockMvc.perform(get("/employee/departments").with(user(hrPrincipal))).andExpect(status().isOk());
-        mockMvc.perform(get("/employee/positions").with(user(hrPrincipal))).andExpect(status().isOk());
+        mockMvc.perform(get("/employee/departments").with(user(hrPrincipal)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("新增部門"))))
+                .andExpect(content().string(not(containsString("裁撤部門"))));
+        mockMvc.perform(get("/employee/positions").with(user(hrPrincipal)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("新增職位"))))
+                .andExpect(content().string(not(containsString("停用職位"))));
+        mockMvc.perform(get("/employee/departments").with(user(hrMgrPrincipal)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("新增部門")));
+        mockMvc.perform(get("/employee/positions").with(user(hrMgrPrincipal)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("新增職位")));
         mockMvc.perform(get("/employee/profile").with(user(hrPrincipal))).andExpect(status().isOk());
         mockMvc.perform(get("/employee/resignations").with(user(hrPrincipal))).andExpect(status().isOk());
 
@@ -252,6 +277,12 @@ class UiPanelRenderingTests {
                 .andExpect(content().string(containsString("個人剩餘假別與可用天數（時數）")))
                 .andExpect(content().string(not(containsString("特別休假"))))
                 .andExpect(content().string(not(containsString("假單與加班簽核"))));
+
+        when(employeeService.findVisibleEmployees()).thenReturn(List.of(regEmp));
+        mockMvc.perform(get("/employee/employees").with(user(empPrincipal)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("id=\"empModal\""))))
+                .andExpect(content().string(not(containsString("林雅婷"))));
     }
 
     @Test

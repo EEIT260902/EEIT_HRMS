@@ -88,6 +88,10 @@ public class PositionService {
         pos.setDescription(trimToNull(req.description()));
         Position saved = positionRepository.save(pos);
 
+        auditLogService.record(currentUserProvider.getCurrentUserId(),
+                "POSITION_UPDATE", "EMP", "positions", String.valueOf(saved.getPositionId()),
+                "SUCCESS", null, "更新職位資料：" + saved.getPositionCode() + " " + saved.getPositionName());
+
         long activeCount = employeeRepository.countByPosition_PositionIdAndEmploymentStatusNotIn(
                 id, EmploymentStatus.SEPARATED_CODES);
         return EmployeeMapper.toPositionDto(saved, activeCount);

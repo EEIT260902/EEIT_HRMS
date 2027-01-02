@@ -1,8 +1,12 @@
 package com.eeit.hrms;
 
 import com.eeit.hrms.common.exception.BusinessException;
+import com.eeit.hrms.common.security.CurrentUserPrincipal;
+import com.eeit.hrms.common.service.NotificationCenterService;
 import com.eeit.hrms.employee.dto.EmployeeSaveRequest;
+import com.eeit.hrms.employee.dto.EmployeeSummaryDto;
 import com.eeit.hrms.employee.dto.EmploymentStatus;
+import com.eeit.hrms.employee.dto.JobHistoryDto;
 import com.eeit.hrms.employee.dto.OnboardingOfferCommand;
 import com.eeit.hrms.employee.dto.ResignationDto;
 import com.eeit.hrms.employee.entity.Department;
@@ -17,10 +21,13 @@ import com.eeit.hrms.employee.service.EmployeeOnboardingService;
 import com.eeit.hrms.employee.service.EmployeeQueryService;
 import com.eeit.hrms.employee.service.EmployeeService;
 import com.eeit.hrms.employee.service.ResignationService;
+import com.eeit.hrms.security.entity.AuditLog;
 import com.eeit.hrms.security.entity.Permission;
 import com.eeit.hrms.security.entity.UserAccount;
+import com.eeit.hrms.security.repository.AuditLogRepository;
 import com.eeit.hrms.security.repository.PermissionRepository;
 import com.eeit.hrms.security.repository.UserAccountRepository;
+import com.eeit.hrms.security.service.AuditLogQueryService;
 import com.eeit.hrms.security.service.DynamicKeyService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,6 +80,15 @@ class ModuleAIntegrationTests {
 
     @Autowired
     private DepartmentService departmentService;
+
+    @Autowired
+    private NotificationCenterService notificationCenterService;
+
+    @Autowired
+    private AuditLogQueryService auditLogQueryService;
+
+    @Autowired
+    private AuditLogRepository auditLogRepository;
 
     @Autowired
     private DepartmentRepository departmentRepository;
@@ -153,9 +169,19 @@ class ModuleAIntegrationTests {
                 .andExpect(content().string("[]"));
         mockMvc.perform(get("/employee/departments").with(user(hr)))
                 .andExpect(status().isOk())
+                .andExpect(content().string(containsString("部門清單")))
+                .andExpect(content().string(not(containsString("新增部門"))))
+                .andExpect(content().string(not(containsString("裁撤部門"))));
+        mockMvc.perform(get("/employee/positions").with(user(hr)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("職位清單")))
+                .andExpect(content().string(not(containsString("新增職位"))))
+                .andExpect(content().string(not(containsString("停用職位"))));
+        mockMvc.perform(get("/employee/departments").with(user(hrMgr)))
+                .andExpect(status().isOk())
                 .andExpect(content().string(containsString("新增部門")))
                 .andExpect(content().string(containsString("裁撤部門")));
-        mockMvc.perform(get("/employee/positions").with(user(hr)))
+        mockMvc.perform(get("/employee/positions").with(user(hrMgr)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("新增職位")))
                 .andExpect(content().string(containsString("停用職位")));
@@ -167,8 +193,9 @@ class ModuleAIntegrationTests {
                 .andExpect(content().string(containsString("paneHistories")))
                 .andExpect(content().string(containsString("批次匯入")))
                 .andExpect(content().string(containsString("職務調動")))
+                .andExpect(content().string(containsString("id=\"empModal\"")))
                 .andExpect(content().string(not(containsString("在冊人力任職狀態組成"))))
-                .andExpect(content().string(not(containsString("在冊正職人員佔比"))))
+                .andExpect(content().string(not(containsString("本月職務異動"))))
                 .andExpect(content().string(not(containsString("門禁卡"))))
                 .andExpect(content().string(not(containsString("時間戳"))))
                 .andExpect(content().string(not(containsString("公司電子郵件"))))
@@ -176,10 +203,12 @@ class ModuleAIntegrationTests {
 
         mockMvc.perform(get("/employee/employees").with(user(hrMgr)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("donut-ring-svg")))
                 .andExpect(content().string(containsString("在冊人力任職狀態組成")))
-                .andExpect(content().string(containsString("在冊正職人員佔比")))
-                .andExpect(content().string(containsString("各部門在冊人力配置")));
+                .andExpect(content().string(containsString("本月職務異動")))
+                .andExpect(content().string(containsString("查看異動總表")))
+                .andExpect(content().string(containsString("各部門在冊人力配置")))
+                .andExpect(content().string(not(containsString("在冊正職人員佔比"))))
+                .andExpect(content().string(not(containsString("id=\"empModal\""))));
         mockMvc.perform(get("/employee/profile").with(user(hr)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("儲存變更")));
@@ -244,6 +273,8 @@ class ModuleAIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("個人任職資料")))
                 .andExpect(content().string(containsString("個人職務異動紀錄")))
+                .andExpect(content().string(not(containsString("id=\"empModal\""))))
+                .andExpect(content().string(not(containsString("許雅筑"))))
                 .andExpect(content().string(not(containsString("在冊人力任職狀態組成"))));
     }
 
@@ -843,5 +874,146 @@ class ModuleAIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("\"employeeId\":" + createdEmp.employeeId())))
                 .andExpect(content().string(containsString("\"username\":\"" + createdEmp.employeeNo() + "\"")));
+    }
+
+    @Test
+    @Transactional
+    void analyticsDenominatorAssignedResignationNotificationAndOrgUpdateAuditWork() throws Exception {
+        EmployeeSummaryDto activeEmp = new EmployeeSummaryDto(
+                101L, "20260101090000101", "在職人員", "MALE", "男", "a1@eeit-hrms.local", "0912345",
+                1L, "IT", "資訊研發部", 1L, "SR_ENG", "工程師", null, null,
+                LocalDate.now(), null, null, "ACTIVE", "正職", "badge-soft-success",
+                null, null, null, null
+        );
+        EmployeeSummaryDto termEmp = new EmployeeSummaryDto(
+                102L, "20260101090000102", "離職人員", "MALE", "男", "a2@eeit-hrms.local", "0912346",
+                1L, "IT", "資訊研發部", 1L, "SR_ENG", "工程師", null, null,
+                LocalDate.now().minusYears(1), LocalDate.now(), null, "TERMINATED", "離職", "badge-soft-danger",
+                null, null, null, null
+        );
+
+        var zeroWorkingAnalytics = employeeService.buildAnalytics(java.util.List.of(termEmp), java.util.List.of(), java.util.List.of());
+        assertThat(zeroWorkingAnalytics.workingRosterCount()).isZero();
+        assertThat(zeroWorkingAnalytics.regularPct()).isZero();
+        assertThat(zeroWorkingAnalytics.probationPct()).isZero();
+        assertThat(zeroWorkingAnalytics.flexiblePct()).isZero();
+        assertThat(zeroWorkingAnalytics.otherPct()).isZero();
+
+        JobHistoryDto monthHire = new JobHistoryDto(
+                1L, 101L, "20260101090000101", "在職人員", "HIRE", LocalDate.now(),
+                null, "資訊研發部", null, "工程師", null, null, "本月報到", null, LocalDateTime.now()
+        );
+        JobHistoryDto oldHistory = new JobHistoryDto(
+                2L, 102L, "20260101090000102", "離職人員", "TRANSFER", LocalDate.now().minusMonths(2),
+                "總務部", "資訊研發部", "專員", "工程師", null, null, "歷史調動", null, LocalDateTime.now()
+        );
+        var mixedAnalytics = employeeService.buildAnalytics(
+                java.util.List.of(activeEmp, termEmp),
+                java.util.List.of(),
+                java.util.List.of(monthHire, oldHistory)
+        );
+        assertThat(mixedAnalytics.regularPct()).isEqualTo(100);
+        assertThat(mixedAnalytics.otherPct()).isZero();
+        assertThat(mixedAnalytics.monthlyChangeCount()).isEqualTo(1L);
+        assertThat(mixedAnalytics.monthlyHireCount()).isEqualTo(1L);
+        assertThat(mixedAnalytics.totalHistoryCount()).isEqualTo(2L);
+
+        UserDetails empPrincipal = userDetailsService.loadUserByUsername(EMP_NO);
+        org.springframework.security.core.context.SecurityContextHolder.getContext()
+                .setAuthentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                        empPrincipal, null, empPrincipal.getAuthorities()));
+        resignationService.submitMyResignation(new ResignationDto.SubmitRequest(
+                "VOLUNTARY", LocalDate.now().plusDays(14), "二級主管範圍通知驗證", null
+        ));
+
+        UserDetails dirPrincipal = userDetailsService.loadUserByUsername(DIR_NO);
+        org.springframework.security.core.context.SecurityContextHolder.getContext()
+                .setAuthentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                        dirPrincipal, null, dirPrincipal.getAuthorities()));
+        var dirNotifs = notificationCenterService.buildNotificationsForCurrentUser((CurrentUserPrincipal) dirPrincipal);
+        assertThat(dirNotifs).extracting("title").anyMatch(t -> ((String) t).contains("待審核離職申請"));
+
+        AuditLog bindLog = new AuditLog();
+        bindLog.setEventCode("USER_BIND_EMPLOYEE");
+        bindLog.setModuleCode("SEC");
+        bindLog.setResult("SUCCESS");
+        bindLog.setChangeSummary("測試帳號關聯人員標籤");
+        auditLogRepository.saveAndFlush(bindLog);
+
+        assertThat(auditLogQueryService.searchLogs("SUCCESS", "SEC", "USER_BIND_EMPLOYEE"))
+                .extracting("eventLabel")
+                .contains("更新帳號關聯人員");
+    }
+
+    @Test
+    void orgGovernancePermissionsAndUpdateAuditLogsWork() throws Exception {
+        UserDetails hr = userDetailsService.loadUserByUsername(HR_NO);
+        UserDetails hrMgr = userDetailsService.loadUserByUsername(HRMGR_NO);
+        UserDetails gm = userDetailsService.loadUserByUsername(GM_NO);
+
+        assertThat(hr.getAuthorities()).extracting("authority")
+                .contains("DEPT_READ", "POSITION_READ")
+                .doesNotContain("DEPT_MANAGE", "POSITION_MANAGE");
+        assertThat(hrMgr.getAuthorities()).extracting("authority")
+                .contains("DEPT_MANAGE", "POSITION_MANAGE");
+        assertThat(gm.getAuthorities()).extracting("authority")
+                .contains("DEPT_MANAGE", "POSITION_MANAGE");
+
+        Department hrDept = departmentRepository.findByDepartmentCodeIgnoreCase("HR").orElseThrow();
+        Position hrPos = positionRepository.findByPositionCodeIgnoreCase("HR_SPEC").orElseThrow();
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/employee/departments/" + hrDept.getDepartmentId())
+                        .with(user(hr))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"departmentCode":"%s","departmentName":"%s","location":"%s"}
+                                """.formatted(hrDept.getDepartmentCode(), hrDept.getDepartmentName(),
+                                hrDept.getLocation() != null ? hrDept.getLocation() : "")))
+                .andExpect(status().isForbidden());
+
+        long maxAuditIdBefore = auditLogRepository.findTop15ByOrderByCreatedAtDesc().stream()
+                .mapToLong(AuditLog::getAuditId)
+                .max()
+                .orElse(0L);
+
+        try {
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .put("/api/employee/departments/" + hrDept.getDepartmentId())
+                            .with(user(hrMgr))
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"departmentCode":"%s","departmentName":"%s","location":"%s"}
+                                    """.formatted(hrDept.getDepartmentCode(), hrDept.getDepartmentName(),
+                                    hrDept.getLocation() != null ? hrDept.getLocation() : "")))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .put("/api/employee/positions/" + hrPos.getPositionId())
+                            .with(user(hrMgr))
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"positionCode":"%s","positionName":"%s","description":"%s"}
+                                    """.formatted(hrPos.getPositionCode(), hrPos.getPositionName(),
+                                    hrPos.getDescription() != null ? hrPos.getDescription() : "")))
+                    .andExpect(status().isOk());
+
+            assertThat(auditLogQueryService.searchLogs("SUCCESS", "EMP", "DEPT_UPDATE"))
+                    .extracting("eventLabel")
+                    .contains("更新部門資料");
+            assertThat(auditLogQueryService.searchLogs("SUCCESS", "EMP", "POSITION_UPDATE"))
+                    .extracting("eventLabel")
+                    .contains("更新職位資料");
+        } finally {
+            var testLogs = auditLogRepository.findTop15ByOrderByCreatedAtDesc().stream()
+                    .filter(a -> a.getAuditId() > maxAuditIdBefore)
+                    .toList();
+            if (!testLogs.isEmpty()) {
+                auditLogRepository.deleteAll(testLogs);
+            }
+        }
     }
 }
