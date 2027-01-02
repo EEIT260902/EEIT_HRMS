@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{common/layout :: layout('員工班別指派', ~{::section})}">
+<body><section>
+<div th:replace="~{attendance/nav-tabs :: navTabs('shift-assignments')}"></div>
+<div class="alert alert-info small mb-4"><i class="bi bi-info-circle me-1"></i>指派期間採半開區間 <code>[生效起日, 生效迄日)</code>；迄日不包含當天，留空並勾選無期限代表持續有效。</div>
+    <div class="hrms-card">
+        <div class="hrms-card-header"><div><i class="bi bi-calendar2-range me-2 text-theme-primary"></i>員工班別指派</div></div>
+        <form id="assignmentForm" class="p-3 border-bottom">
+            <div class="row g-3 align-items-start">
+                <div class="col-xl-3 col-md-6"><label class="form-label small fw-semibold" for="assignmentEmployee">員工</label><select id="assignmentEmployee" class="form-select" required><option value="">請選擇員工</option></select><div class="form-text">選擇要套用班別的員工</div></div>
+                <div class="col-xl-3 col-md-6">
+                    <label class="form-label small fw-semibold" for="assignmentShiftSearch">班別</label>
+                    <input id="assignmentShiftSearch" class="form-control" list="assignmentShiftOptions" autocomplete="off" required placeholder="輸入班別代碼或名稱搜尋">
+                    <datalist id="assignmentShiftOptions"></datalist>
+                    <select id="assignmentShift" class="d-none" aria-hidden="true" tabindex="-1"><option value="">請選擇啟用班別</option></select>
+                    <div class="form-text" id="assignmentShiftHint">可輸入班別代碼或名稱快速搜尋</div>
+                </div>
+                <div class="col-xl-3 col-md-6"><label class="form-label small fw-semibold" for="effectiveFrom">生效起日（含）</label><input id="effectiveFrom" type="date" class="form-control" required><div class="form-text">起日當天即開始生效</div></div>
+                <div class="col-xl-3 col-md-6">
+                    <label class="form-label small fw-semibold" for="effectiveTo">生效迄日（不含）</label>
+                    <input id="effectiveTo" type="date" class="form-control" disabled>
+                    <div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="effectiveToIndefinite" checked><label class="form-check-label small" for="effectiveToIndefinite">無期限</label></div>
+                </div>
+            </div>
+            <div class="d-flex justify-content-end mt-3"><button id="assignButton" class="btn btn-primary px-4" type="submit"><i class="bi bi-plus-lg me-1"></i>新增指派</button></div>
+        </form>
+        <div class="p-3 border-bottom bg-body-tertiary">
+            <div class="row g-2 align-items-end">
+                <div class="col-lg-4"><label class="form-label small fw-semibold" for="assignmentSearch">搜尋員工／部門</label><input id="assignmentSearch" class="form-control" placeholder="姓名、員工編號或部門"></div>
+                <div class="col-lg-3"><label class="form-label small fw-semibold" for="assignmentShiftFilter">班別</label><input id="assignmentShiftFilter" class="form-control" list="assignmentShiftFilterOptions" placeholder="輸入班別代碼或名稱"><datalist id="assignmentShiftFilterOptions"></datalist></div>
+                <div class="col-lg-3"><label class="form-label small fw-semibold" for="assignmentPeriodFilter">指派狀態</label><select id="assignmentPeriodFilter" class="form-select"><option value="all">全部紀錄</option><option value="current">目前生效</option><option value="future">尚未生效</option><option value="ended">已結束</option></select></div>
+                <div class="col-lg-2"><button id="clearAssignmentFilters" type="button" class="btn btn-outline-secondary w-100">清除篩選</button></div>
+            </div>
+            <div class="small text-muted mt-2" id="assignmentSummary" aria-live="polite">載入中…</div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hrms align-middle mb-0"><thead><tr><th>員工</th><th>部門</th><th>班別</th><th>生效起日</th><th>生效迄日</th><th class="text-end">操作</th></tr></thead>
+                <tbody id="assignmentRows"><tr><td colspan="6" class="text-center text-muted py-4">載入中…</td></tr></tbody></table>
+        </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3">
+            <small class="text-muted" id="assignmentPageInfo">—</small>
+            <div class="btn-group btn-group-sm" role="group" aria-label="指派紀錄分頁">
+                <button id="assignmentPrev" type="button" class="btn btn-outline-secondary" disabled>上一頁</button>
+                <button id="assignmentNext" type="button" class="btn btn-outline-secondary" disabled>下一頁</button>
+            </div>
+        </div>
+    </div>
+
+
+    <div class="modal fade" id="editAssignmentModal" tabindex="-1" aria-labelledby="editAssignmentModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <form id="editAssignmentForm">
+                <div class="modal-header"><h5 class="modal-title" id="editAssignmentModalLabel">調整班別指派期間</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button></div>
+                <div class="modal-body">
+                    <input type="hidden" id="editAssignmentId">
+                    <div class="mb-3"><label class="form-label small fw-semibold" for="editEffectiveFrom">生效起日（含）</label><input id="editEffectiveFrom" type="date" class="form-control" required></div>
+                    <label class="form-label small fw-semibold" for="editEffectiveTo">生效迄日（不含）</label>
+                    <input id="editEffectiveTo" type="date" class="form-control">
+                    <div class="form-check mt-3"><input class="form-check-input" type="checkbox" id="editEffectiveToIndefinite"><label class="form-check-label" for="editEffectiveToIndefinite">無期限</label></div>
+                    <div class="form-text">迄日不包含當天；勾選無期限會清空迄日。</div>
+                    <div class="invalid-feedback d-block" id="editAssignmentError"></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button><button id="saveAssignmentEnd" type="submit" class="btn btn-primary">儲存變更</button></div>
+            </form>
+        </div></div>
+    </div>
+<script>
+let shifts=[]; let assignments=[]; let assignmentPage=1; const assignmentPageSize=10;
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    async function loadShifts() {
+        const data = await HrmsCommon.apiFetch('/api/attendance/shifts');
+        shifts = data.data || [];
+        const activeShifts = shifts.filter(s => s.isActive);
+        const shiftOptions = document.getElementById('assignmentShiftOptions');
+        shiftOptions.innerHTML = activeShifts.map(s => `<option value="${esc(s.shiftCode)}－${esc(s.shiftName)}（${esc(String(s.startTime).slice(0,5))}–${esc(String(s.endTime).slice(0,5))}）"></option>`).join('');
+        const select = document.getElementById('assignmentShift');
+        select.innerHTML = '<option value="">請選擇啟用班別</option>' + activeShifts.map(s => `<option value="${s.shiftId}">${esc(s.shiftCode)}－${esc(s.shiftName)}（${esc(String(s.startTime).slice(0,5))}–${esc(String(s.endTime).slice(0,5))}）</option>`).join('');
+        const filterOptions = document.getElementById('assignmentShiftFilterOptions');
+        filterOptions.innerHTML = shifts.map(s => `<option value="${esc(s.shiftCode)}－${esc(s.shiftName)}"></option>`).join('');
+    }
+
+    async function loadEmployees() {
+        const data = await HrmsCommon.apiFetch('/api/attendance/shifts/employees');
+        const select = document.getElementById('assignmentEmployee');
+        select.innerHTML = '<option value="">請選擇員工</option>' + (data.data || []).map(e => `<option value="${e.employeeId}">${esc(e.employeeNo)}－${esc(e.fullName)}（${esc(e.departmentName)}）</option>`).join('');
+    }
+
+    async function loadAssignments() {
+        const data = await HrmsCommon.apiFetch('/api/attendance/shifts/assignments');
+        assignments = data.data || [];
+        assignmentPage = 1;
+        renderAssignments();
+    }
+
+    function renderAssignments() {
+        const keyword = document.getElementById('assignmentSearch').value.trim().toLocaleLowerCase();
+        const shiftKeyword = document.getElementById('assignmentShiftFilter').value.trim().toLocaleLowerCase();
+        const period = document.getElementById('assignmentPeriodFilter').value;
+        const today = new Date().toLocaleDateString('en-CA');
+        const filtered = assignments.filter(a => {
+            const searchable = `${a.employeeName || ''} ${a.employeeNo || ''} ${a.departmentName || ''}`.toLocaleLowerCase();
+            if (keyword && !searchable.includes(keyword)) return false;
+            const assignmentShiftText = `${a.shiftCode || ''} ${a.shiftName || ''}`.toLocaleLowerCase();
+            if (shiftKeyword && !assignmentShiftText.includes(shiftKeyword)) return false;
+            const isCurrent = a.effectiveFrom <= today && (!a.effectiveTo || a.effectiveTo > today);
+            const isFuture = a.effectiveFrom > today;
+            const isEnded = a.effectiveTo && a.effectiveTo <= today;
+            if (period === 'current' && !isCurrent) return false;
+            if (period === 'future' && !isFuture) return false;
+            if (period === 'ended' && !isEnded) return false;
+            return true;
+        });
+        const pageCount = Math.max(1, Math.ceil(filtered.length / assignmentPageSize));
+        assignmentPage = Math.min(assignmentPage, pageCount);
+        const pageItems = filtered.slice((assignmentPage - 1) * assignmentPageSize, assignmentPage * assignmentPageSize);
+        const rows = document.getElementById('assignmentRows');
+        rows.innerHTML = pageItems.length ? pageItems.map(a => `<tr>
+            <td><div class="fw-semibold">${esc(a.employeeName)}</div><small class="text-muted">${esc(a.employeeNo)}</small></td>
+            <td>${esc(a.departmentName)}</td><td>${esc(a.shiftCode)}－${esc(a.shiftName)}</td>
+            <td>${esc(a.effectiveFrom)}</td><td>${a.effectiveTo ? esc(a.effectiveTo) : '<span class="badge bg-light text-secondary border">無期限</span>'}</td>
+            <td class="text-end"><button class="btn btn-sm btn-outline-secondary" onclick="openEditAssignment(${a.shiftAssignmentId},'${esc(a.effectiveTo || '')}')">調整期間</button></td></tr>`).join('') : `<tr><td colspan="6" class="text-center text-muted py-4">${assignments.length ? '沒有符合條件的指派紀錄' : '目前尚無員工班別指派'}</td></tr>`;
+        document.getElementById('assignmentSummary').textContent = `共 ${assignments.length} 筆紀錄，符合篩選 ${filtered.length} 筆`;
+        document.getElementById('assignmentPageInfo').textContent = filtered.length ? `第 ${assignmentPage}／${pageCount} 頁（每頁 ${assignmentPageSize} 筆）` : '沒有可顯示的紀錄';
+        document.getElementById('assignmentPrev').disabled = assignmentPage <= 1;
+        document.getElementById('assignmentNext').disabled = assignmentPage >= pageCount;
+    }
+
+
+function openEditAssignment(id,current){
+ const row=assignments.find(a=>a.shiftAssignmentId===id); if(!row) return;
+ document.getElementById('editAssignmentId').value=String(id);
+ document.getElementById('editEffectiveFrom').value=row.effectiveFrom||'';
+ document.getElementById('editEffectiveTo').value=current||'';
+ document.getElementById('editEffectiveToIndefinite').checked=!current;
+ document.getElementById('editEffectiveTo').disabled=!current;
+ document.getElementById('editAssignmentError').textContent='';
+ bootstrap.Modal.getOrCreateInstance(document.getElementById('editAssignmentModal')).show();
+}
+const assignmentShiftSearch=document.getElementById('assignmentShiftSearch');
+assignmentShiftSearch.addEventListener('input',()=>{
+ const match=shifts.filter(s=>s.isActive).find(s=>`${s.shiftCode}－${s.shiftName}（${String(s.startTime).slice(0,5)}–${String(s.endTime).slice(0,5)}）`===assignmentShiftSearch.value);
+ document.getElementById('assignmentShift').value=match?String(match.shiftId):'';
+ document.getElementById('assignmentShiftHint').textContent=match?`已選擇：${match.shiftCode}－${match.shiftName}`:'請從搜尋建議中選擇有效班別';
+});
+const editIndefinite=document.getElementById('editEffectiveToIndefinite');
+const editDate=document.getElementById('editEffectiveTo');
+editIndefinite.addEventListener('change',()=>{editDate.disabled=editIndefinite.checked;if(editIndefinite.checked)editDate.value='';});
+document.getElementById('editAssignmentForm').addEventListener('submit',async event=>{
+ event.preventDefault(); const id=document.getElementById('editAssignmentId').value; const row=assignments.find(a=>String(a.shiftAssignmentId)===id);
+ const from=document.getElementById('editEffectiveFrom').value; const value=editIndefinite.checked?'':editDate.value; const error=document.getElementById('editAssignmentError'); error.textContent='';
+ if(!from){error.textContent='請選擇生效起日。';return;}
+ if(!editIndefinite.checked&&!value){error.textContent='請選擇迄日，或勾選無期限。';return;}
+ if(value&&value<=from){error.textContent='生效迄日必須晚於生效起日。';return;}
+ const button=document.getElementById('saveAssignmentEnd');button.disabled=true;
+ try{await HrmsCommon.apiFetch(`/api/attendance/shifts/assignments/${id}/period`,{method:'PATCH',body:JSON.stringify({effectiveFrom:from,effectiveTo:value||null})});bootstrap.Modal.getInstance(document.getElementById('editAssignmentModal')).hide();HrmsCommon.showToast('指派期間已更新');await loadAssignments();}
+ catch(e){error.textContent=e.message||'更新失敗';}finally{button.disabled=false;}
+});
+
+
+    const indefiniteCheckbox = document.getElementById('effectiveToIndefinite');
+    const effectiveToInput = document.getElementById('effectiveTo');
+    indefiniteCheckbox.addEventListener('change', () => {
+        effectiveToInput.disabled = indefiniteCheckbox.checked;
+        effectiveToInput.required = !indefiniteCheckbox.checked;
+        if (indefiniteCheckbox.checked) effectiveToInput.value = '';
+    });
+
+    document.getElementById('assignmentForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const form = event.currentTarget; if (!form.checkValidity()) { form.reportValidity(); return; }
+        const from = document.getElementById('effectiveFrom').value;
+        const indefinite = indefiniteCheckbox.checked;
+        const to = indefinite ? '' : effectiveToInput.value;
+        const selectedShiftId = document.getElementById('assignmentShift').value;
+        if (!selectedShiftId) { HrmsCommon.showToast('請從班別搜尋建議中選擇一個啟用班別', 'danger'); assignmentShiftSearch.focus(); return; }
+        if (!indefinite && !to) { HrmsCommon.showToast('請選擇生效迄日，或勾選無期限', 'danger'); return; }
+        if (to && to <= from) { HrmsCommon.showToast('生效迄日必須晚於生效起日', 'danger'); return; }
+        const button = document.getElementById('assignButton'); button.disabled = true;
+        try {
+            await HrmsCommon.apiFetch('/api/attendance/shifts/assignments', {method:'POST', body:JSON.stringify({
+                employeeId:Number(document.getElementById('assignmentEmployee').value), shiftId:Number(selectedShiftId),
+                effectiveFrom:from, effectiveTo:to || null
+            })});
+            HrmsCommon.showToast('員工班別指派成功'); effectiveToInput.value=''; indefiniteCheckbox.checked=true; effectiveToInput.disabled=true; effectiveToInput.required=false; assignmentShiftSearch.value=''; document.getElementById('assignmentShift').value=''; document.getElementById('assignmentShiftHint').textContent='可輸入班別代碼或名稱快速搜尋'; await loadAssignments();
+        } catch (e) { HrmsCommon.showToast(e.message || '指派失敗', 'danger'); }
+        finally { button.disabled = false; }
+    });
+
+    ['assignmentSearch', 'assignmentShiftFilter', 'assignmentPeriodFilter'].forEach(id => {
+        document.getElementById(id).addEventListener(id === 'assignmentPeriodFilter' ? 'change' : 'input', () => { assignmentPage = 1; renderAssignments(); });
+    });
+    document.getElementById('clearAssignmentFilters').addEventListener('click', () => {
+        document.getElementById('assignmentSearch').value = '';
+        document.getElementById('assignmentShiftFilter').value = '';
+        document.getElementById('assignmentPeriodFilter').value = 'all';
+        assignmentPage = 1;
+        renderAssignments();
+    });
+    document.getElementById('assignmentPrev').addEventListener('click', () => { assignmentPage--; renderAssignments(); });
+    document.getElementById('assignmentNext').addEventListener('click', () => { assignmentPage++; renderAssignments(); });
+
+
+(async()=>{document.getElementById('effectiveFrom').value=new Date().toLocaleDateString('en-CA');try{await Promise.all([loadShifts(),loadEmployees()]);await loadAssignments();}catch(e){HrmsCommon.showToast(e.message||'排班資料載入失敗','danger');}})();
+</script>
+</section></body></html>

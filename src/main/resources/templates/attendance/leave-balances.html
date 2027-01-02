@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{common/layout :: layout('員工假別額度', ~{::section})}">
+<body>
+<section>
+    <div th:replace="~{attendance/nav-tabs :: navTabs('leave-balances')}"></div>
+    <div class="hrms-card mb-3">
+        <div class="hrms-card-header"><div><i class="bi bi-person-lines-fill text-theme-primary me-2"></i>員工年度假別額度設定</div></div>
+        <div class="p-3">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label for="balanceLeaveType" class="form-label small fw-semibold">假別</label>
+                    <select id="balanceLeaveType" class="form-select"><option value="">載入假別中…</option></select>
+                </div>
+                <div class="col-md-2">
+                    <label for="balanceYear" class="form-label small fw-semibold">額度年度</label>
+                    <input id="balanceYear" type="number" class="form-control" min="1900" max="9999" th:value="${currentYear}">
+                </div>
+                <div class="col-md-6 d-flex gap-2">
+                    <button type="button" class="btn btn-outline-primary" id="searchBalances"><i class="bi bi-search me-1"></i>查詢額度</button>
+                    <button type="button" class="btn btn-primary" id="openAllocation"><i class="bi bi-plus-lg me-1"></i>批次配發額度</button>
+                </div>
+            </div>
+            <div class="form-text mt-2">額度以分鐘儲存；配發天數依本系統規則換算，1 天 = 8 小時 = 480 分鐘；不足 1 分鐘的換算結果四捨五入。</div>
+        </div>
+    </div>
+    <div class="hrms-card">
+        <div class="hrms-card-header"><div>已設定額度</div><span class="small text-muted" id="balanceCount">0 位員工</span></div>
+        <div class="table-responsive">
+            <table class="table table-hrms align-middle mb-0">
+                <thead><tr><th>員工編號</th><th>姓名</th><th>部門</th><th>職稱</th><th class="text-end">年度配發</th><th class="text-end">已使用</th><th class="text-end">剩餘</th></tr></thead>
+                <tbody id="balanceRows"><tr><td colspan="7" class="text-center text-muted py-4">請選擇假別及年度後查詢</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="modal fade" id="allocationModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <form id="allocationForm" class="modal-content">
+                <div class="modal-header"><h5 class="modal-title fw-bold">批次配發員工假別額度</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button></div>
+                <div class="modal-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6"><label class="form-label small fw-semibold" for="allocationType">假別</label><select id="allocationType" class="form-select" required></select></div>
+                        <div class="col-md-3"><label class="form-label small fw-semibold" for="allocationYear">年度</label><input id="allocationYear" type="number" min="1900" max="9999" class="form-control" required></div>
+                        <div class="col-md-3"><label class="form-label small fw-semibold" for="allocationDays">配發天數</label><input id="allocationDays" type="number" min="0" max="4166.66" step="0.01" class="form-control" value="7" required></div>
+                    </div>
+                    <div class="alert alert-info py-2 small" id="allocationPreview">7 天 = 56 小時 = 3,360 分鐘。重新配發會更新年度總額，但不得低於已使用額度；換算不足 1 分鐘時四捨五入。</div>
+                    <div class="d-flex justify-content-between align-items-center mb-2"><label class="form-label small fw-semibold mb-0">選擇員工</label><div class="btn-group btn-group-sm"><button type="button" class="btn btn-outline-secondary" id="selectAllEmployees">全選</button><button type="button" class="btn btn-outline-secondary" id="clearEmployees">清除</button></div></div>
+                    <input id="employeeSearch" class="form-control form-control-sm mb-2" placeholder="搜尋員工編號、姓名或部門">
+                    <div id="employeeOptions" class="border rounded p-2" style="max-height: 280px; overflow:auto"><div class="text-muted small">載入員工中…</div></div>
+                    <div class="small text-muted mt-2" id="selectedEmployeeCount">已選擇 0 位員工</div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button><button type="submit" class="btn btn-primary" id="allocateButton">確認配發</button></div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+    (() => {
+        const modal = new bootstrap.Modal(document.getElementById('allocationModal'));
+        const $ = id => document.getElementById(id);
+        let leaveTypes = [], employees = [];
+        const selectedEmployeeIds = new Set();
+        const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const hours = minutes => `${(Number(minutes || 0) / 60).toLocaleString('zh-TW', {minimumFractionDigits:1, maximumFractionDigits:2})} 小時`;
+        async function loadInitial() {
+            try {
+                const [typesRes, employeesRes] = await Promise.all([
+                    HrmsCommon.apiFetch('/api/attendance/leaves/types/manage'),
+                    HrmsCommon.apiFetch('/api/attendance/leaves/balances/manage/employees')
+                ]);
+                leaveTypes = (typesRes.data || []).filter(t => t.isActive && t.requiresBalance);
+                employees = employeesRes.data || [];
+                const options = leaveTypes.map(t => `<option value="${Number(t.leaveTypeId)}">${esc(t.leaveTypeName)} (${esc(t.leaveTypeCode)})</option>`).join('');
+                $('balanceLeaveType').innerHTML = options || '<option value="">沒有可配發額度的啟用假別</option>';
+                $('allocationType').innerHTML = options;
+                $('allocationYear').value = $('balanceYear').value;
+                if (leaveTypes.length) await loadBalances();
+            } catch (e) { HrmsCommon.showToast(e.message || '初始資料載入失敗', 'danger'); }
+        }
+        async function loadBalances() {
+            const typeId = $('balanceLeaveType').value, year = Number($('balanceYear').value);
+            if (!typeId || !Number.isInteger(year) || year < 1900 || year > 9999) return;
+            $('balanceRows').innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">載入中…</td></tr>';
+            try {
+                const res = await HrmsCommon.apiFetch(`/api/attendance/leaves/balances/manage?leaveTypeId=${encodeURIComponent(typeId)}&year=${year}`);
+                const rows = res.data || [];
+                $('balanceCount').textContent = `${rows.length} 位員工`;
+                $('balanceRows').innerHTML = rows.length ? rows.map(r => `<tr>
+                    <td class="font-monospace">${esc(r.employeeNo)}</td><td class="fw-semibold">${esc(r.employeeName)}</td><td>${esc(r.departmentName)}</td><td>${esc(r.positionName)}</td>
+                    <td class="text-end">${hours(r.allocatedMinutes)}</td><td class="text-end">${hours(r.usedMinutes)}</td><td class="text-end fw-semibold">${hours(r.remainingMinutes)}</td></tr>`).join('') : '<tr><td colspan="7" class="text-center text-muted py-4">此假別及年度尚未配發額度</td></tr>';
+            } catch (e) { $('balanceRows').innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${esc(e.message || '查詢失敗')}</td></tr>`; }
+        }
+        function renderEmployees() {
+            const query = $('employeeSearch').value.trim().toLowerCase();
+            const visible = employees.filter(e => `${e.employeeNo} ${e.fullName} ${e.departmentName}`.toLowerCase().includes(query));
+            $('employeeOptions').innerHTML = visible.length ? visible.map(e => `<label class="d-flex align-items-center gap-2 py-1 border-bottom small employee-option" data-id="${e.employeeId}"><input class="form-check-input employee-check" type="checkbox" value="${e.employeeId}" ${selectedEmployeeIds.has(Number(e.employeeId)) ? 'checked' : ''}><span class="font-monospace">${esc(e.employeeNo)}</span><span class="fw-semibold">${esc(e.fullName)}</span><span class="text-muted ms-auto">${esc(e.departmentName)}</span></label>`).join('') : '<div class="text-muted small py-2">沒有符合的員工</div>';
+            updateSelectedCount();
+        }
+        function updateSelectedCount() { $('selectedEmployeeCount').textContent = `已選擇 ${selectedEmployeeIds.size} 位員工（單次上限 500 位）`; }
+        function updatePreview() {
+            const days = Number($('allocationDays').value || 0), mins = Math.round(days * 480);
+            $('allocationPreview').textContent = `${days.toLocaleString('zh-TW')} 天 = ${(mins/60).toLocaleString('zh-TW')} 小時 = ${mins.toLocaleString('zh-TW')} 分鐘。重新配發會更新年度總額，但不得低於已使用額度；換算不足 1 分鐘時四捨五入。`;
+        }
+        $('searchBalances').addEventListener('click', loadBalances);
+        $('balanceLeaveType').addEventListener('change', loadBalances);
+        $('openAllocation').addEventListener('click', () => {
+            if (!leaveTypes.length) { HrmsCommon.showToast('目前沒有可配發額度的啟用假別', 'warning'); return; }
+            selectedEmployeeIds.clear();
+            $('allocationType').value = $('balanceLeaveType').value;
+            $('allocationYear').value = $('balanceYear').value;
+            $('allocationDays').value = '7'; $('employeeSearch').value = '';
+            renderEmployees(); updatePreview(); modal.show();
+        });
+        $('employeeSearch').addEventListener('input', renderEmployees);
+        $('employeeOptions').addEventListener('change', e => { if (e.target.matches('.employee-check')) { const id = Number(e.target.value); if (e.target.checked) selectedEmployeeIds.add(id); else selectedEmployeeIds.delete(id); updateSelectedCount(); } });
+        $('selectAllEmployees').addEventListener('click', () => { document.querySelectorAll('.employee-check').forEach(c => { c.checked = true; selectedEmployeeIds.add(Number(c.value)); }); updateSelectedCount(); });
+        $('clearEmployees').addEventListener('click', () => { selectedEmployeeIds.clear(); document.querySelectorAll('.employee-check').forEach(c => c.checked = false); updateSelectedCount(); });
+        $('allocationDays').addEventListener('input', updatePreview);
+        $('allocationForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const employeeIds = [...selectedEmployeeIds];
+            if (!employeeIds.length) { HrmsCommon.showToast('請至少選擇一位員工', 'warning'); return; }
+            if (employeeIds.length > 500) { HrmsCommon.showToast('單次批次配發最多 500 位員工', 'warning'); return; }
+            const days = Number($('allocationDays').value), year = Number($('allocationYear').value);
+            if (!Number.isFinite(days) || days < 0) { HrmsCommon.showToast('請輸入有效的非負配發天數', 'warning'); return; }
+            if (!Number.isInteger(year) || year < 1900 || year > 9999) { HrmsCommon.showToast('請輸入有效年度', 'warning'); return; }
+            if (!confirm(`確定為 ${employeeIds.length} 位員工配發 ${days} 天額度嗎？`)) return;
+            const btn = $('allocateButton'); btn.disabled = true;
+            try {
+                const res = await HrmsCommon.apiFetch('/api/attendance/leaves/balances/allocate', {method:'POST', body:JSON.stringify({employeeIds, leaveTypeId:Number($('allocationType').value), balanceYear:year, days})});
+                const d = res.data || {};
+                HrmsCommon.showToast(`配發完成：新增 ${d.createdCount || 0} 筆、更新 ${d.updatedCount || 0} 筆`);
+                modal.hide(); $('balanceLeaveType').value = $('allocationType').value; $('balanceYear').value = year;
+                await loadBalances();
+            } catch (err) { HrmsCommon.showToast(err.message || '配發失敗', 'danger'); }
+            finally { btn.disabled = false; }
+        });
+        loadInitial();
+    })();
+    </script>
+</section>
+</body>
+</html>

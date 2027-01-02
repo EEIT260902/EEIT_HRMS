@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{common/layout :: layout('請假申請與假別額度', ~{::section})}">
+<body>
+<section>
+	<div th:replace="~{attendance/nav-tabs :: navTabs('leaves')}"></div>
+
+    <!-- [B-08] 個人剩餘假別額度總覽 -->
+    <div class="hrms-card mb-4">
+        <div class="hrms-card-header">
+            <div>
+                <i class="bi bi-pie-chart text-theme-primary me-2"></i>
+                <span th:text="${currentYear + ' 年度個人假別額度'}">2026 年度個人假別額度</span>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="openLeaveModal()">
+                <i class="bi bi-plus-lg me-1"></i>申請請假
+            </button>
+        </div>
+        <div class="p-4">
+            <div class="row g-3" id="leaveBalanceCards">
+                <div class="col-md-4 col-lg-3" th:each="b : ${balances}">
+                    <div class="p-3 rounded-3 border h-100" style="background: var(--hrms-surface-alt);">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-bold text-dark" th:text="${b.leaveTypeName}">特休</span>
+                            <span class="badge badge-soft-neutral font-monospace" th:text="${b.leaveTypeCode}">ANNUAL</span>
+                        </div>
+                        <div class="fs-5 fw-bold text-theme-primary mb-1" th:text="${b.remainingHoursDisplay}">56.0 小時</div>
+                        <div class="small text-muted" th:if="${b.requiresBalance}">
+                            已用 <span th:text="${b.usedHoursDisplay}">0.0 小時</span> / 待審佔用 <span th:text="${b.pendingHoursDisplay}">0.0 小時</span> / 總額 <span th:text="${b.allocatedHoursDisplay}">56.0 小時</span>
+                        </div>
+                        <div class="small text-muted" th:unless="${b.requiresBalance}">
+                            給薪比例：<span th:text="${#numbers.formatPercent(b.paidRatio, 1, 0)}">100%</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 text-center text-muted py-3" th:if="${#lists.isEmpty(balances)}">
+                    尚無假別額度資料
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- [B-09 / B-10] 個人請假紀錄與撤銷 -->
+    <div class="hrms-card">
+        <div class="hrms-card-header">
+            <div>
+                <i class="bi bi-journal-text text-theme-primary me-2"></i>我的請假申請紀錄
+            </div>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="loadMyLeaves()">
+                <i class="bi bi-arrow-clockwise me-1"></i>重新整理
+            </button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hrms">
+                <thead>
+                <tr>
+                    <th>假別</th>
+                    <th>開始時間</th>
+                    <th>結束時間</th>
+                    <th>申請時數</th>
+                    <th>事由</th>
+                    <th>狀態</th>
+                    <th>審核備註</th>
+                    <th class="text-end">操作</th>
+                </tr>
+                </thead>
+                <tbody id="myLeavesTableBody">
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">載入請假紀錄中...</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- [B-09] 新增請假申請 Modal（含自動試算） -->
+    <div class="modal fade" id="leaveApplyModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="leaveApplyForm" class="modal-content needs-validation" novalidate onsubmit="return false;">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-calendar-plus text-theme-primary me-2"></i>新增請假申請
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="leaveTypeSelect" class="form-label small fw-semibold">請假假別 <span class="text-danger">*</span></label>
+						<select id="leaveTypeSelect" class="form-select" required>
+						    <option value="">載入假別中...</option>
+						</select>
+                        <div class="invalid-feedback">請選擇請假假別</div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label for="leaveStartAt" class="form-label small fw-semibold">開始時間 <span class="text-danger">*</span></label>
+                            <input type="datetime-local" id="leaveStartAt" class="form-control" required>
+                            <div class="invalid-feedback">請選擇開始時間</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="leaveEndAt" class="form-label small fw-semibold">結束時間 <span class="text-danger">*</span></label>
+                            <input type="datetime-local" id="leaveEndAt" class="form-control" required>
+                            <div class="invalid-feedback">請選擇結束時間</div>
+                        </div>
+                    </div>
+
+                    <!-- 自動試算結果提示框 -->
+                    <div class="p-3 rounded-3 border mb-3" style="background: var(--hrms-surface-alt);">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="small fw-semibold text-muted">自動試算請假時數：</span>
+                            <span class="fw-bold text-theme-primary" id="calculatedHoursText">請先選擇起訖時間</span>
+                        </div>
+                        <div class="small text-muted mt-1" id="calculatedDetailNote">系統將依您的班別自動扣除午休與非工作日</div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label for="leaveReason" class="form-label small fw-semibold">請假事由 <span class="text-danger">*</span></label>
+                        <textarea id="leaveReason" class="form-control" rows="3" maxlength="500" required
+                                  placeholder="請簡述請假原因..."></textarea>
+                        <div class="invalid-feedback">請填寫請假事由</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" id="leaveSubmitBtn" class="btn btn-primary">送出申請</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script th:src="@{/js/attendance-leaves.js(v=2)}"></script>
+</section>
+</body>
+</html>

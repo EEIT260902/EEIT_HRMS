@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{common/layout :: layout('主管假勤簽核', ~{::section})}">
+<body>
+<section>
+	<div th:replace="~{attendance/nav-tabs :: navTabs('approvals')}"></div>
+
+    <!-- [B-12 / B-13] 待審核部屬請假單清單 -->
+    <div class="hrms-card">
+        <div class="hrms-card-header">
+            <div>
+                <i class="bi bi-check2-square text-theme-primary me-2"></i>待審核部屬請假申請
+            </div>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="loadPendingApprovals()">
+                <i class="bi bi-arrow-clockwise me-1"></i>重新整理
+            </button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hrms">
+                <thead>
+                <tr>
+                    <th>員工編號</th>
+                    <th>申請人</th>
+                    <th>假別</th>
+                    <th>開始時間</th>
+                    <th>結束時間</th>
+                    <th>請假時數</th>
+                    <th>事由</th>
+                    <th class="text-end">簽核操作</th>
+                </tr>
+                </thead>
+                <tbody id="pendingApprovalsTableBody">
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">載入待審核假單中...</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="hrms-card mt-4">
+        <div class="hrms-card-header"><div><i class="bi bi-alarm text-theme-primary me-2"></i>待審核部屬加班申請</div>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="reloadOvertimeApprovals">重新整理</button></div>
+        <div class="table-responsive"><table class="table table-hrms"><thead><tr><th>員工編號</th><th>申請人</th><th>加班類型</th><th>開始</th><th>結束</th><th>申請時數</th><th>事由</th><th class="text-end">操作</th></tr></thead>
+        <tbody id="pendingOvertimeApprovalsBody"><tr><td colspan="8" class="text-center py-3">載入中...</td></tr></tbody></table></div>
+    </div>
+
+    <!-- 主管簽核確認 Modal -->
+    <div class="modal fade" id="decisionModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="decisionForm" class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="decisionModalTitle">假單簽核</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="decisionRequestId">
+                    <input type="hidden" id="decisionAction">
+                    <input type="hidden" id="decisionKind" value="leave">
+                    <div class="p-3 rounded-3 mb-3" style="background: var(--hrms-surface-alt);">
+                        <div class="small text-muted mb-1">申請明細</div>
+                        <div class="fw-semibold" id="decisionSummaryText">-</div>
+                    </div>
+                    <div class="mb-2">
+                        <label for="decisionNoteInput" class="form-label small fw-semibold">
+                            審核意見 <span id="decisionNoteRequiredMark" class="text-danger d-none">*</span>
+                        </label>
+                        <textarea id="decisionNoteInput" class="form-control" rows="3" maxlength="500"
+                                  placeholder="核准可選填備註；駁回請務必填寫原因"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" id="decisionSubmitBtn" class="btn btn-primary">確認送出</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script th:src="@{/js/attendance-approvals.js(v=1)}"></script>
+</section>
+</body>
+</html>

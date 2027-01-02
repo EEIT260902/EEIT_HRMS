@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{common/layout :: layout('班別設定', ~{::section})}">
+<body><section>
+<div th:replace="~{attendance/nav-tabs :: navTabs('shifts')}"></div>
+<div class="alert alert-info small mb-4"><i class="bi bi-info-circle me-1"></i>固定日班，不支援跨日；已建立班別不直接覆寫時間，若制度變更請建立新班別代碼以保留歷史。</div>
+    <div class="hrms-card mb-4">
+        <div class="hrms-card-header">
+            <div><i class="bi bi-clock me-2 text-theme-primary"></i>班別設定</div>
+        </div>
+        <form id="shiftForm" class="p-3 border-bottom">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-2"><label class="form-label small fw-semibold" for="shiftCode">班別代碼</label><input id="shiftCode" class="form-control" maxlength="30" required placeholder="自行設定，例如 DAY-A"></div>
+                <div class="col-md-2"><label class="form-label small fw-semibold" for="shiftName">班別名稱</label><input id="shiftName" class="form-control" maxlength="100" required placeholder="一般日班"></div>
+                <div class="col-md-2"><label class="form-label small fw-semibold" for="shiftStart">上班時間</label><input id="shiftStart" type="time" class="form-control" required></div>
+                <div class="col-md-2"><label class="form-label small fw-semibold" for="shiftEnd">下班時間</label><input id="shiftEnd" type="time" class="form-control" required></div>
+                <div class="col-md-1"><label class="form-label small fw-semibold" for="shiftBreak">休息分鐘</label><input id="shiftBreak" type="number" class="form-control" min="0" max="1439" placeholder="分鐘" required></div>
+                <div class="col-md-1"><label class="form-label small fw-semibold" for="shiftLate">遲到寬限</label><input id="shiftLate" type="number" class="form-control" min="0" max="1440" placeholder="分鐘" required></div>
+                <div class="col-md-1"><label class="form-label small fw-semibold" for="shiftEarly">早退寬限</label><input id="shiftEarly" type="number" class="form-control" min="0" max="1440" placeholder="分鐘" required></div>
+                <div class="col-md-1 d-grid"><button class="btn btn-primary" type="submit">新增</button></div>
+            </div>
+        </form>
+        <div class="table-responsive">
+            <table class="table table-hrms align-middle mb-0"><thead><tr><th>代碼</th><th>名稱</th><th>上下班時間</th><th>休息</th><th>遲到／早退寬限</th><th>狀態</th><th class="text-end">操作</th></tr></thead>
+                <tbody id="shiftRows"><tr><td colspan="7" class="text-center text-muted py-4">載入中…</td></tr></tbody></table>
+        </div>
+    </div>
+
+<script>
+let shifts=[];
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    async function loadShifts() {
+        const data = await HrmsCommon.apiFetch('/api/attendance/shifts');
+        shifts = data.data || [];
+        const rows = document.getElementById('shiftRows');
+        rows.innerHTML = shifts.length ? shifts.map(s => `<tr>
+            <td class="font-monospace fw-semibold">${esc(s.shiftCode)}</td><td>${esc(s.shiftName)}</td>
+            <td>${esc(String(s.startTime).slice(0,5))} – ${esc(String(s.endTime).slice(0,5))}</td>
+            <td>${Number(s.breakMinutes)} 分</td><td>${Number(s.lateGraceMinutes)} 分／${Number(s.earlyLeaveGraceMinutes)} 分</td>
+            <td>${s.isActive ? '<span class="badge badge-soft-success">啟用中</span>' : '<span class="badge badge-soft-danger">已停用</span>'}</td>
+            <td class="text-end"><button class="btn btn-sm btn-outline-${s.isActive ? 'danger' : 'success'}" onclick="toggleShift(${s.shiftId},${!s.isActive})">${s.isActive ? '停用' : '啟用'}</button></td></tr>`).join('') : '<tr><td colspan="7" class="text-center text-muted py-4">尚無班別，請先新增班別</td></tr>';
+    }
+    async function toggleShift(id, active) {
+        try { await HrmsCommon.apiFetch(`/api/attendance/shifts/${id}/status?active=${active}`, {method:'PATCH'}); HrmsCommon.showToast(active ? '班別已啟用' : '班別已停用'); await loadShifts(); }
+        catch (e) { HrmsCommon.showToast(e.message || '更新失敗', 'danger'); }
+    }
+
+    document.getElementById('shiftForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const form = event.currentTarget; if (!form.checkValidity()) { form.reportValidity(); return; }
+        const payload = {
+            shiftCode: document.getElementById('shiftCode').value.trim(), shiftName: document.getElementById('shiftName').value.trim(),
+            startTime: document.getElementById('shiftStart').value, endTime: document.getElementById('shiftEnd').value,
+            breakMinutes: Number(document.getElementById('shiftBreak').value), lateGraceMinutes: Number(document.getElementById('shiftLate').value),
+            earlyLeaveGraceMinutes: Number(document.getElementById('shiftEarly').value)
+        };
+        try { await HrmsCommon.apiFetch('/api/attendance/shifts', {method:'POST', body:JSON.stringify(payload)}); HrmsCommon.showToast('班別新增成功'); form.reset(); await loadShifts(); }
+        catch (e) { HrmsCommon.showToast(e.message || '新增班別失敗', 'danger'); }
+    });
+
+(async()=>{try{await loadShifts();}catch(e){HrmsCommon.showToast(e.message||'班別資料載入失敗','danger');}})();
+</script>
+</section></body></html>

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{common/layout :: layout('假別管理', ~{::section})}">
+<body>
+<section>
+    <div th:replace="~{attendance/nav-tabs :: navTabs('leave-types')}"></div>
+    <div class="hrms-card">
+        <div class="hrms-card-header">
+            <div><i class="bi bi-calendar2-check text-theme-primary me-2"></i>假別清單</div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="openLeaveTypeCreate()">
+                <i class="bi bi-plus-lg me-1"></i>新增假別
+            </button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hrms align-middle">
+                <thead><tr>
+                    <th>假別代碼</th><th>假別名稱</th><th>給薪比例</th><th>額度限制</th><th>狀態</th><th class="text-end">操作</th>
+                </tr></thead>
+                <tbody id="leaveTypeRows">
+                    <tr><td colspan="6" class="text-center text-muted py-4">載入中…</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="modal fade" id="leaveTypeModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="leaveTypeForm" class="modal-content" novalidate>
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="leaveTypeModalTitle">新增假別</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="leaveTypeId">
+                    <div class="mb-3">
+                        <label for="leaveTypeCode" class="form-label small fw-semibold">假別代碼 <span class="text-danger">*</span></label>
+                        <input id="leaveTypeCode" class="form-control" maxlength="30" required placeholder="例如：ANNUAL">
+                    </div>
+                    <div class="mb-3">
+                        <label for="leaveTypeName" class="form-label small fw-semibold">假別名稱 <span class="text-danger">*</span></label>
+                        <input id="leaveTypeName" class="form-control" maxlength="100" required placeholder="例如：特別休假">
+                    </div>
+                    <div class="mb-3">
+                        <label for="leaveTypePaidRatio" class="form-label small fw-semibold">給薪比例 <span class="text-danger">*</span></label>
+                        <input id="leaveTypePaidRatio" type="number" class="form-control" min="0" max="1" step="0.01" value="1" required>
+                        <div class="form-text">0 代表不給薪，1 代表全薪，例如 0.5 代表半薪。</div>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input id="leaveTypeRequiresBalance" class="form-check-input" type="checkbox" checked>
+                        <label for="leaveTypeRequiresBalance" class="form-check-label">需要年度假別額度</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary" id="leaveTypeSaveButton">儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const leaveTypeModal = new bootstrap.Modal(document.getElementById('leaveTypeModal'));
+        let leaveTypes = [];
+
+        function escapeLeaveTypeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        }
+
+        async function loadLeaveTypes() {
+            const tbody = document.getElementById('leaveTypeRows');
+            try {
+                const response = await HrmsCommon.apiFetch('/api/attendance/leaves/types/manage');
+                leaveTypes = response.data || [];
+                if (!leaveTypes.length) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">目前尚無假別，請新增假別資料</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = leaveTypes.map(type => `
+                    <tr>
+                        <td class="font-monospace fw-semibold">${escapeLeaveTypeHtml(type.leaveTypeCode)}</td>
+                        <td class="fw-semibold">${escapeLeaveTypeHtml(type.leaveTypeName)}</td>
+                        <td>${(Number(type.paidRatio) * 100).toLocaleString('zh-TW')}%</td>
+                        <td>${type.requiresBalance ? '需控管額度' : '不限額度'}</td>
+                        <td>${type.isActive ? '<span class="badge badge-soft-success">啟用中</span>' : '<span class="badge badge-soft-danger">已停用</span>'}</td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-secondary me-1" onclick="openLeaveTypeEdit(${Number(type.leaveTypeId)})">編輯</button>
+                            <button type="button" class="btn btn-sm ${type.isActive ? 'btn-outline-danger' : 'btn-outline-success'}" onclick="toggleLeaveType(${Number(type.leaveTypeId)}, ${!type.isActive})">${type.isActive ? '停用' : '啟用'}</button>
+                        </td>
+                    </tr>`).join('');
+            } catch (error) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">${escapeLeaveTypeHtml(error.message || '假別資料載入失敗')}</td></tr>`;
+            }
+        }
+
+        function openLeaveTypeCreate() {
+            document.getElementById('leaveTypeForm').reset();
+            document.getElementById('leaveTypeId').value = '';
+            document.getElementById('leaveTypePaidRatio').value = '1';
+            document.getElementById('leaveTypeModalTitle').textContent = '新增假別';
+            leaveTypeModal.show();
+        }
+
+        function openLeaveTypeEdit(id) {
+            const type = leaveTypes.find(item => Number(item.leaveTypeId) === Number(id));
+            if (!type) return;
+            document.getElementById('leaveTypeId').value = type.leaveTypeId;
+            document.getElementById('leaveTypeCode').value = type.leaveTypeCode;
+            document.getElementById('leaveTypeName').value = type.leaveTypeName;
+            document.getElementById('leaveTypePaidRatio').value = type.paidRatio;
+            document.getElementById('leaveTypeRequiresBalance').checked = !!type.requiresBalance;
+            document.getElementById('leaveTypeModalTitle').textContent = '編輯假別';
+            leaveTypeModal.show();
+        }
+
+        document.getElementById('leaveTypeForm').addEventListener('submit', async event => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            if (!form.checkValidity()) { form.reportValidity(); return; }
+            const id = document.getElementById('leaveTypeId').value;
+            const payload = {
+                leaveTypeCode: document.getElementById('leaveTypeCode').value.trim(),
+                leaveTypeName: document.getElementById('leaveTypeName').value.trim(),
+                paidRatio: Number(document.getElementById('leaveTypePaidRatio').value),
+                requiresBalance: document.getElementById('leaveTypeRequiresBalance').checked
+            };
+            const button = document.getElementById('leaveTypeSaveButton');
+            button.disabled = true;
+            try {
+                const result = await HrmsCommon.apiFetch(id ? `/api/attendance/leaves/types/${id}` : '/api/attendance/leaves/types', {
+                    method: id ? 'PUT' : 'POST', body: JSON.stringify(payload)
+                });
+                HrmsCommon.showToast(result.message || '假別資料已儲存');
+                leaveTypeModal.hide();
+                await loadLeaveTypes();
+            } catch (error) {
+                HrmsCommon.showToast(error.message || '儲存失敗', 'danger');
+            } finally { button.disabled = false; }
+        });
+
+        async function toggleLeaveType(id, active) {
+            const type = leaveTypes.find(item => Number(item.leaveTypeId) === Number(id));
+            const action = active ? '啟用' : '停用';
+            if (!confirm(`確定${action}「${type?.leaveTypeName || '此假別'}」嗎？`)) return;
+            try {
+                const result = await HrmsCommon.apiFetch(`/api/attendance/leaves/types/${id}/status?active=${active}`, { method: 'PATCH' });
+                HrmsCommon.showToast(result.message || `假別已${action}`);
+                await loadLeaveTypes();
+            } catch (error) {
+                HrmsCommon.showToast(error.message || `${action}失敗`, 'danger');
+            }
+        }
+
+        loadLeaveTypes();
+    </script>
+</section>
+</body>
+</html>
