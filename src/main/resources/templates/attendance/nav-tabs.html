@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"
+      xmlns:th="http://thymeleaf.org"
+      xmlns:sec="http://thymeleaf.org">
+<body>
+<div th:fragment="navTabs(activeTab)" class="d-flex flex-wrap gap-2 mb-4 pb-2 border-bottom">
+    <a th:href="@{/attendance}"
+       th:class="${activeTab == 'records' ? 'btn btn-primary btn-sm fw-semibold' : 'btn btn-outline-secondary btn-sm'}">
+        <i class="bi bi-clock-history me-1"></i>考勤打卡與紀錄
+    </a>
+
+    <a th:href="@{/attendance/leaves}"
+       th:class="${activeTab == 'leaves' ? 'btn btn-primary btn-sm fw-semibold' : 'btn btn-outline-secondary btn-sm'}">
+        <i class="bi bi-calendar-plus me-1"></i>請假申請與額度
+    </a>
+
+    <a th:href="@{/attendance/overtime}"
+       th:class="${activeTab == 'overtime' ? 'btn btn-primary btn-sm fw-semibold' : 'btn btn-outline-secondary btn-sm'}">
+        <i class="bi bi-alarm me-1"></i>加班申請
+    </a>
+
+    <a sec:authorize="hasAuthority('ATTENDANCE_MANAGE')"
+       th:href="@{/attendance/shifts}"
+       th:class="${activeTab == 'shifts' ? 'btn btn-primary btn-sm fw-semibold' : 'btn btn-outline-secondary btn-sm'}">
+        <i class="bi bi-clock me-1"></i>班別設定
+    </a>
+    <a sec:authorize="hasAuthority('ATTENDANCE_MANAGE')"
+       th:href="@{/attendance/shift-assignments}"
+       th:class="${activeTab == 'shift-assignments' ? 'btn btn-primary btn-sm fw-semibold' : 'btn btn-outline-secondary btn-sm'}">
+        <i class="bi bi-calendar2-range me-1"></i>員工班別指派
+    </a>
+
+    <a sec:authorize="hasAuthority('ATTENDANCE_MANAGE')"
+       th:href="@{/attendance/leave-types}"
+       th:class="${activeTab == 'leave-types' ? 'btn btn-primary btn-sm fw-semibold' : 'btn btn-outline-secondary btn-sm'}">
+        <i class="bi bi-sliders me-1"></i>假別管理
+    </a>
+
+    <a sec:authorize="hasAuthority('ATTENDANCE_MANAGE')"
+       th:href="@{/attendance/leave-balances}"
+       th:class="${activeTab == 'leave-balances' ? 'btn btn-primary btn-sm fw-semibold' : 'btn btn-outline-secondary btn-sm'}">
+        <i class="bi bi-person-lines-fill me-1"></i>員工假別額度
+    </a>
+
+    <a sec:authorize="hasAuthority('LEAVE_APPROVE')"
+       th:href="@{/attendance/approvals}"
+       th:class="${activeTab == 'approvals' ? 'btn btn-primary btn-sm fw-semibold' : 'btn btn-outline-secondary btn-sm'}">
+        <i class="bi bi-check2-square me-1"></i>主管簽核
+    </a>
+
+    <a sec:authorize="hasAuthority('ATTENDANCE_MANAGE')"
+       th:href="@{/attendance/settlement}"
+       th:class="${activeTab == 'settlement' ? 'btn btn-primary btn-sm fw-semibold' : 'btn btn-outline-secondary btn-sm'}">
+        <i class="bi bi-bar-chart-line me-1"></i>統計與月底月結
+    </a>
+</div>
+</body>
+</html>

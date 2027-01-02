@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{common/layout :: layout('考勤打卡與紀錄', ~{::section})}">
+<body>
+<section>
+	<div th:replace="~{attendance/nav-tabs :: navTabs('records')}"></div>
+
+    <!-- [B-05] 今日打卡控制台卡片 -->
+    <div class="hrms-card mb-4">
+        <div class="hrms-card-header">
+            <div>
+                <i class="bi bi-clock-history text-theme-primary me-2"></i>今日出勤打卡
+            </div>
+            <span class="badge badge-soft-neutral font-monospace" id="liveClockBadge">
+                載入台北時間中...
+            </span>
+        </div>
+        <div class="p-4">
+            <div class="row align-items-center g-4">
+                <div class="col-lg-5">
+                    <div class="small text-muted mb-1">今日工作日</div>
+                    <h4 class="fw-bold mb-2" id="todayDateDisplay"
+                        th:text="${todayStatus != null ? todayStatus.workDate : ''}">2026-12-31</h4>
+                    <div class="small text-muted mb-2">
+                        適用班別：<span class="fw-semibold text-dark" id="todayShiftDisplay"
+                                         th:text="${todayStatus != null && todayStatus.shiftName != null ? todayStatus.shiftName + ' (' + todayStatus.shiftTimeRange + ')' : '未指派班別'}">標準日班</span>
+                    </div>
+                    <div>
+                        目前狀態：
+                        <span id="todayStatusBadge"
+                              th:class="${todayStatus != null && todayStatus.status == 'COMPLETE' ? 'badge badge-soft-success' : (todayStatus != null && todayStatus.status == 'OPEN' ? 'badge badge-soft-warning' : 'badge badge-soft-neutral')}"
+                              th:text="${todayStatus != null ? todayStatus.statusLabel : '尚未打卡'}">尚未打卡</span>
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <div class="row g-3 text-center">
+                        <div class="col-6">
+                            <div class="p-3 rounded-3 border" style="background: var(--hrms-surface-alt);">
+                                <div class="small text-muted mb-1">上班打卡時間</div>
+                                <div class="fs-5 fw-bold font-monospace text-success" id="clockInTimeDisplay"
+                                     th:text="${todayStatus != null && todayStatus.clockInTime != null ? todayStatus.clockInTime : '--:--:--'}">--:--:--</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 rounded-3 border" style="background: var(--hrms-surface-alt);">
+                                <div class="small text-muted mb-1">下班打卡時間</div>
+                                <div class="fs-5 fw-bold font-monospace text-primary" id="clockOutTimeDisplay"
+                                     th:text="${todayStatus != null && todayStatus.clockOutTime != null ? todayStatus.clockOutTime : '--:--:--'}">--:--:--</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-3">
+                    <div class="mb-2">
+                        <label for="punchLocationInput" class="form-label small fw-semibold mb-1">打卡地點</label>
+                        <input type="text" class="form-control form-control-sm" id="punchLocationInput"
+                               maxlength="200" placeholder="例如：台北總部" value="台北總部">
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-success btn-sm flex-fill fw-semibold" id="btnClockIn"
+                                th:disabled="${todayStatus == null || !todayStatus.hasAssignedShift || todayStatus.hasClockedIn}">
+                            <i class="bi bi-box-arrow-in-right me-1"></i>上班打卡
+                        </button>
+                        <button type="button" class="btn btn-primary btn-sm flex-fill fw-semibold" id="btnClockOut"
+                                th:disabled="${todayStatus == null || !todayStatus.hasAssignedShift || !todayStatus.hasClockedIn || todayStatus.hasClockedOut}">
+                            <i class="bi bi-box-arrow-left me-1"></i>下班打卡
+                        </button>
+                    </div>
+                    <div class="small text-muted mt-2" id="punchHint"
+                         th:text="${todayStatus == null || !todayStatus.hasAssignedShift ? '今日尚未設定有效班別，暫時無法打卡。請聯繫人資。' : '打卡時間由系統伺服器記錄。'}">
+                        打卡時間由系統伺服器記錄。
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- [B-06] 個人出勤紀錄清單卡片 -->
+    <div class="hrms-card">
+        <div class="hrms-card-header">
+            <div>
+                <i class="bi bi-calendar-check text-theme-primary me-2"></i>個人出勤紀錄明細
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <label for="monthFilterInput" class="small text-muted mb-0 text-nowrap">查詢月份：</label>
+                <input type="month" class="form-control form-control-sm" id="monthFilterInput"
+                       style="width: 155px;" th:value="${currentMonth}">
+                <a class="btn btn-outline-success btn-sm text-nowrap" id="btnExportRecords" th:href="@{/api/attendance/my-records/export(month=${currentMonth})}"><i class="bi bi-filetype-csv me-1"></i>匯出 CSV</a>
+                <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" id="btnSearchRecords">
+                    <i class="bi bi-search me-1"></i>查詢
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hrms">
+                <thead>
+                <tr>
+                    <th>工作日</th>
+                    <th>班別</th>
+                    <th>上班時間</th>
+                    <th>下班時間</th>
+                    <th>打卡方式</th>
+                    <th>地點</th>
+                    <th>實算工時</th>
+                    <th>狀態</th>
+                </tr>
+                </thead>
+                <tbody id="attendanceTableBody">
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">載入出勤紀錄中...</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script th:src="@{/js/attendance-records.js(v=2)}"></script>
+</section>
+</body>
+</html>

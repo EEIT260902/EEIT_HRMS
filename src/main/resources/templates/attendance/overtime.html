@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{common/layout :: layout('加班申請', ~{::section})}">
+<body><section>
+<div th:replace="~{attendance/nav-tabs :: navTabs('overtime')}"></div>
+<div class="hrms-card mb-4">
+ <div class="hrms-card-header"><div><i class="bi bi-alarm text-theme-primary me-2"></i>新增加班申請</div></div>
+ <form id="overtimeApplyForm" class="p-4" onsubmit="return false;">
+  <div class="row g-3">
+   <div class="col-md-6"><label class="form-label" for="otStartAt">開始時間</label><input id="otStartAt" type="datetime-local" class="form-control" required></div>
+   <div class="col-md-6"><label class="form-label" for="otEndAt">結束時間</label><input id="otEndAt" type="datetime-local" class="form-control" required></div>
+   <div class="col-md-4"><label class="form-label" for="otType">加班類型</label><select id="otType" class="form-select" required><option value="WEEKDAY">平日</option><option value="REST_DAY">休息日</option><option value="HOLIDAY">國定假日</option></select></div>
+   <div class="col-md-8"><label class="form-label" for="otReason">加班事由</label><input id="otReason" maxlength="500" class="form-control" required></div>
+  </div>
+  <div class="small text-muted mt-3">系統依台北時間計算；單次最多 12 小時，每月已核准及待審申請合計不得超過 46 小時。</div>
+  <div class="alert alert-info mt-3 mb-0" id="overtimeLimitInfo">載入本月加班額度中...</div>
+  <div class="alert alert-danger mt-3 mb-0" id="overtimeScriptError" role="alert" hidden>加班申請程式未能載入，請重新整理頁面；表單資料不會自動送出或清空。</div>
+  <div class="text-end mt-3"><button class="btn btn-primary" type="submit">送出加班申請</button></div>
+ </form>
+</div>
+<div class="hrms-card"><div class="hrms-card-header"><div>我的加班申請</div><button class="btn btn-outline-secondary btn-sm" id="reloadOvertime">重新整理</button></div>
+ <div class="table-responsive"><table class="table table-hrms"><thead><tr><th>開始</th><th>結束</th><th>類型</th><th>申請時數</th><th>狀態</th><th>審核備註</th><th></th></tr></thead><tbody id="myOvertimeBody"><tr><td colspan="7" class="text-center py-3">載入中...</td></tr></tbody></table></div>
+</div>
+<script th:src="@{/js/attendance-overtime.js(v=2)}" onerror="document.getElementById('overtimeScriptError').hidden=false"></script>
+</section></body></html>

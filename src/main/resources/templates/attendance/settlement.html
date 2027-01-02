@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:replace="~{common/layout :: layout('考勤統計與月底月結', ~{::section})}">
+<body><section>
+<div th:replace="~{attendance/nav-tabs :: navTabs('settlement')}"></div>
+<div class="hrms-card mb-4"><div class="hrms-card-header"><div><i class="bi bi-bar-chart-line text-theme-primary me-2"></i>B-14 全公司請假統計</div><div class="d-flex gap-2"><input type="month" id="reportMonth" class="form-control form-control-sm" th:value="${currentMonth}"><button class="btn btn-outline-primary btn-sm" id="loadLeaveStats">查詢統計</button></div></div>
+<div class="table-responsive"><table class="table table-hrms"><thead><tr><th>部門</th><th>假別代碼</th><th>假別</th><th>申請筆數</th><th>核准分鐘</th><th>核准時數</th></tr></thead><tbody id="leaveStatsBody"><tr><td colspan="6" class="text-center py-3">載入中...</td></tr></tbody></table></div></div>
+<div class="hrms-card"><div class="hrms-card-header"><div><i class="bi bi-lock text-theme-primary me-2"></i>B-15 月底考勤月結</div><div class="d-flex gap-2"><button sec:authorize="hasAuthority('ATTENDANCE_MANAGE')" class="btn btn-primary btn-sm" id="runSettlement">執行月結</button><button class="btn btn-outline-secondary btn-sm" id="loadSettlement">查看月結</button></div></div>
+<div class="px-4 pt-3 small text-muted">月結前會檢查待審請假／加班與未完成下班紀錄；已存在的目前版本不重複建立。月結輸出分類分鐘與給薪比例快照，供 C 模組讀取。</div>
+<div class="table-responsive"><table class="table table-hrms"><thead><tr><th>員工編號</th><th>姓名</th><th>月份</th><th>版本</th><th>狀態</th><th>分類明細</th></tr></thead><tbody id="settlementBody"><tr><td colspan="6" class="text-center py-3">尚未載入</td></tr></tbody></table></div></div>
+<script th:src="@{/js/attendance-settlement.js(v=1)}"></script>
+</section></body></html>
