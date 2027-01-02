@@ -1,25 +1,25 @@
 const VERSION_API = '/api/payroll/salary-versions';
 const COMP_API = '/api/payroll/components';
+const ACTIVE_EMP_API = '/api/payroll/active-employees';
+
 let allVersions = [];
 let availableComponents = [];
+let activeEmployees = [];
+let empMap = {};
 let currentViewingVersion = null;
 
-// 對齊組長 SQL 裡的 10 位正式員工名單
-const empNames = {
-    1: '林雅婷 (20240301090000001)',
-    2: '陳建宏 (20230715090000002)',
-    3: '王小明 (20250210090000003)',
-    4: '張哲維 (20220315090000004)',
-    5: '許雅筑 (20220502090000005)',
-    6: '吳佳穎 (20240603090000006)',
-    7: '鄭宇軒 (20240415090000007)',
-    8: '蔡宗翰 (20240902090000008)',
-    9: '黃詩涵 (20240812090000009)',
-    10: '周志遠 (20210104090000010)'
-};
+function esc(str) {
+    if (typeof HrmsCommon !== 'undefined' && HrmsCommon.escapeHtml) {
+        return HrmsCommon.escapeHtml(str);
+    }
+    return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
 
 document.addEventListener('DOMContentLoaded', async () => {
-    await loadAvailableComponents();
+    await Promise.all([
+        loadActiveEmployees(),
+        loadAvailableComponents()
+    ]);
     await loadVersions();
 });
 
@@ -31,8 +31,28 @@ function notify(msg, isError = false) {
     }
 }
 
+async function loadActiveEmployees() {
+    try {
+        const res = await HrmsCommon.apiFetch(ACTIVE_EMP_API);
+        activeEmployees = Array.isArray(res) ? res : (res.data || []);
+        empMap = {};
+        activeEmployees.forEach(e => {
+            empMap[e.employeeId] = `${e.fullName} (${e.employeeNo})`;
+        });
+
+        const empSelect = document.getElementById('employeeId');
+        if (empSelect) {
+            empSelect.innerHTML = activeEmployees.map(e =>
+                `<option value="${e.employeeId}">${esc(e.fullName)} (${esc(e.employeeNo)}) - ${esc(e.departmentName || '')}</option>`
+            ).join('');
+        }
+    } catch (err) {
+        notify(err.message || '無法載入在職員工名單', true);
+    }
+}
+
 function getEmpDisplay(v) {
-    return v.employeeName || empNames[v.employeeId] || `員工 #${v.employeeId}`;
+    return v.employeeName || empMap[v.employeeId] || `員工 #${v.employeeId}`;
 }
 
 async function loadAvailableComponents() {
@@ -47,7 +67,7 @@ async function loadAvailableComponents() {
 function getComponentOptionsHtml(selectedId = null) {
     return availableComponents
         .filter(c => c.isActive || c.componentId == selectedId)
-        .map(c => `<option value="${c.componentId}" ${c.componentId == selectedId ? 'selected' : ''}>${c.componentName} (${c.componentCode})</option>`)
+        .map(c => `<option value="${c.componentId}" ${c.componentId == selectedId ? 'selected' : ''}>${esc(c.componentName)} (${esc(c.componentCode)})</option>`)
         .join('');
 }
 
@@ -83,9 +103,9 @@ function renderTable(list) {
 
     tbody.innerHTML = list.map(v => `
         <tr>
-            <td class="fw-medium">${getEmpDisplay(v)} <span class="badge bg-light text-dark border ms-1">v${v.version}</span></td>
-            <td>${v.effectiveFrom}</td>
-            <td>${v.effectiveTo || '—'}</td>
+            <td class="fw-medium">${esc(getEmpDisplay(v))} <span class="badge bg-light text-dark border ms-1">v${v.version}</span></td>
+            <td>${esc(v.effectiveFrom)}</td>
+            <td>${esc(v.effectiveTo || '—')}</td>
             <td>${renderStatusBadge(v.status)}</td>
             <td class="text-end">
                 <button type="button" class="btn btn-sm btn-outline-primary" onclick="showDetailView(${v.salaryStructureId})">查看明細</button>
@@ -140,9 +160,9 @@ function showDetailView(id) {
     if (v.items && v.items.length > 0) {
         itemsBody.innerHTML = v.items.map(it => `
             <tr>
-                <td>${getComponentNameById(it.componentId)}</td>
+                <td>${esc(getComponentNameById(it.componentId))}</td>
                 <td class="fw-semibold">NT$ ${Number(it.amount).toLocaleString('zh-TW', { maximumFractionDigits: 0 })}</td>
-                <td class="text-muted">${it.remark || '—'}</td>
+                <td class="text-muted">${esc(it.remark || '—')}</td>
             </tr>
         `).join('');
     } else {
@@ -183,11 +203,11 @@ function addItemRow(compId = null, amount = '', remark = '') {
         </div>
         <div class="col-md-3">
             <label class="form-label small fw-semibold mb-1">金額 <span class="text-danger">*</span></label>
-            <input type="number" step="0.01" min="0" class="form-control form-control-sm item-amount" value="${amount}" placeholder="0" required>
+            <input type="number" step="0.01" min="0" class="form-control form-control-sm item-amount" value="${esc(amount)}" placeholder="0" required>
         </div>
         <div class="col-md-4">
             <label class="form-label small fw-semibold mb-1">備註 <span class="text-danger">*</span></label>
-            <input type="text" class="form-control form-control-sm item-remark" value="${remark}" placeholder="項目說明" required>
+            <input type="text" class="form-control form-control-sm item-remark" value="${esc(remark)}" placeholder="項目說明" required>
         </div>
         <div class="col-md-1 text-end">
             <button type="button" class="btn btn-sm btn-outline-danger w-100" onclick="removeItemRow(this)">移除</button>
@@ -207,7 +227,11 @@ function removeItemRow(btn) {
 
 function showFormView() {
     document.getElementById('formPageTitle').textContent = '新增員工核薪與版本';
-    document.getElementById('employeeId').value = '3'; // 預設選王小明
+    const empSelect = document.getElementById('employeeId');
+    if (empSelect && activeEmployees.length > 0) {
+        const wang = activeEmployees.find(e => e.employeeNo === '20250210090000003');
+        empSelect.value = wang ? wang.employeeId : activeEmployees[0].employeeId;
+    }
     document.getElementById('effectiveFrom').value = new Date().toISOString().split('T')[0];
     document.getElementById('effectiveTo').value = '';
     document.getElementById('status').value = 'ACTIVE';

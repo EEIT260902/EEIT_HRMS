@@ -1,7 +1,16 @@
 const SETTING_API = '/api/payroll/insurance-settings';
+const ACTIVE_EMP_API = '/api/payroll/active-employees';
 let savedSettings = [];
 
+function esc(str) {
+    if (typeof HrmsCommon !== 'undefined' && HrmsCommon.escapeHtml) {
+        return HrmsCommon.escapeHtml(str);
+    }
+    return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
+    await loadActiveEmployees();
     await loadSettings();
     recalculatePreview();
 });
@@ -11,6 +20,23 @@ function notify(msg, isError = false) {
         HrmsCommon.showToast(msg, isError ? 'danger' : 'success');
     } else {
         alert(msg);
+    }
+}
+
+async function loadActiveEmployees() {
+    try {
+        const res = await HrmsCommon.apiFetch(ACTIVE_EMP_API);
+        const list = Array.isArray(res) ? res : (res.data || []);
+        const empSelect = document.getElementById('employeeId');
+        if (empSelect) {
+            empSelect.innerHTML = list.map(e =>
+                `<option value="${e.employeeId}">${esc(e.fullName)} (${esc(e.employeeNo)}) - ${esc(e.departmentName || '')}</option>`
+            ).join('');
+            const wang = list.find(e => e.employeeNo === '20250210090000003');
+            if (wang) empSelect.value = wang.employeeId;
+        }
+    } catch (err) {
+        notify(err.message || '無法載入在職員工名單', true);
     }
 }
 

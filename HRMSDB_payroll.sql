@@ -217,8 +217,10 @@ VALUES
 -- (3) 勞健保法定費率與三方負擔比例
 INSERT INTO dbo.insurance_rates (insurance_type, rate, employee_ratio, employer_ratio, government_ratio, effective_from)
 VALUES 
-('LABOR',  0.1150, 0.2000, 0.7000, 0.1000, '2026-01-01'),
-('HEALTH', 0.0517, 0.3000, 0.6000, 0.1000, '2026-01-01');
+('LABOR',   0.1150, 0.2000, 0.7000, 0.1000, '2026-01-01'),
+('HEALTH',  0.0517, 0.3000, 0.6000, 0.1000, '2026-01-01'),
+('PENSION', 0.0600, 0.0000, 1.0000, 0.0000, '2026-01-01');
+
 
 -- (4) 預設薪資結算週期 (草稿)
 INSERT INTO dbo.payroll_periods (period_start, period_end, status)

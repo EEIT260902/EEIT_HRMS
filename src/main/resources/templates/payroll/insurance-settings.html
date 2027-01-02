@@ -19,18 +19,10 @@
                     <form onsubmit="saveInsuranceSetting(event)">
                         <div class="mb-3">
                             <label class="form-label small fw-semibold">員工 <span class="text-danger">*</span></label>
-                            <select class="form-select" id="employeeId" onchange="onEmployeeChange()">
-                                <option value="3">王小明 (20250210090000003)</option>
-                                <option value="2">陳建宏 (20230715090000002)</option>
-                                <option value="1">林雅婷 (20240301090000001)</option>
-                                <option value="4">張哲維 (20220315090000004)</option>
-                                <option value="5">許雅筑 (20220502090000005)</option>
-                                <option value="6">吳佳穎 (20240603090000006)</option>
-                                <option value="7">鄭宇軒 (20240415090000007)</option>
-                                <option value="8">蔡宗翰 (20240902090000008)</option>
-                                <option value="9">黃詩涵 (20240812090000009)</option>
-                                <option value="10">周志遠 (20210104090000010)</option>
-                            </select>
+                           <select id="employeeId" class="form-select" onchange="onEmployeeChange()" required>
+    <option value="">載入在職員工名單中...</option>
+</select>
+
                         </div>
                         <div class="mb-3">
                             <label class="form-label small fw-semibold">適用投保薪資級距 (NT$)</label>

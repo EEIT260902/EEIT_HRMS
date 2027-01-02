@@ -1,6 +1,9 @@
 package com.eeit.hrms.payroll.controller;
 
+import com.eeit.hrms.common.dto.DataScope;
 import com.eeit.hrms.common.security.CurrentUserProvider;
+import com.eeit.hrms.employee.dto.EmployeeSummaryDto;
+import com.eeit.hrms.employee.service.EmployeeQueryService;
 import com.eeit.hrms.payroll.entity.PayrollPeriod;
 import com.eeit.hrms.payroll.entity.Payslip;
 import com.eeit.hrms.payroll.service.PayrollCalculationService;
@@ -17,24 +20,32 @@ import java.util.Map;
 @RequestMapping("/payroll")
 public class PayrollExecutionController {
 
+    @Autowired
+    private CurrentUserProvider currentUserProvider;
+
+    private boolean canAccessAdmin() {
+        return currentUserProvider.hasAuthority("SALARY_MANAGE")
+                || currentUserProvider.getDataScope("SALARY_READ") == DataScope.ALL;
+    }
+
     @GetMapping("/simulation")
     public String simulationPage() {
-        return "payroll/simulation";
+        return canAccessAdmin() ? "payroll/simulation" : "redirect:/payroll/my-pay";
     }
 
     @GetMapping("/periods")
     public String periodsPage() {
-        return "payroll/periods";
+        return canAccessAdmin() ? "payroll/periods" : "redirect:/payroll/my-pay";
     }
 
     @GetMapping("/payslips")
     public String payslipsPage() {
-        return "payroll/payslips";
+        return canAccessAdmin() ? "payroll/payslips" : "redirect:/payroll/my-pay";
     }
 
     @GetMapping("/reports")
     public String reportsPage() {
-        return "payroll/reports";
+        return canAccessAdmin() ? "payroll/reports" : "redirect:/payroll/my-pay";
     }
 
     @GetMapping("/my-pay")
@@ -53,13 +64,41 @@ class PayrollExecutionApiController {
     @Autowired
     private CurrentUserProvider currentUserProvider;
 
+    @Autowired
+    private EmployeeQueryService employeeQueryService;
+
+    private boolean canReadAllSalary() {
+        return currentUserProvider.hasAuthority("SALARY_MANAGE")
+                || currentUserProvider.getDataScope("SALARY_READ") == DataScope.ALL;
+    }
+
+    private boolean canManageSalary() {
+        return currentUserProvider.hasAuthority("SALARY_MANAGE");
+    }
+
+    // 動態提供在職員工清單給前端（取代寫死的 empNames）
+    @GetMapping("/active-employees")
+    public ResponseEntity<?> getActiveEmployees() {
+        if (!canReadAllSalary()) {
+            return ResponseEntity.status(403).body(Map.of("message", "403 Forbidden：無權查詢全公司員工名單"));
+        }
+        List<EmployeeSummaryDto> list = employeeQueryService.findActiveEmployees();
+        return ResponseEntity.ok(list);
+    }
+
     @GetMapping("/periods")
-    public List<PayrollPeriod> getPeriods() {
-        return calcService.getAllPeriods();
+    public ResponseEntity<?> getPeriods() {
+        if (!canReadAllSalary()) {
+            return ResponseEntity.status(403).body(Map.of("message", "403 Forbidden：無權查詢薪資週期"));
+        }
+        return ResponseEntity.ok(calcService.getAllPeriods());
     }
 
     @PostMapping("/periods")
     public ResponseEntity<?> createPeriod(@RequestBody PayrollPeriod period) {
+        if (!canManageSalary()) {
+            return ResponseEntity.status(403).body(Map.of("message", "403 Forbidden：無權建立薪資週期"));
+        }
         return ResponseEntity.ok(Map.of("message", "薪資週期已建立", "data", calcService.savePeriod(period)));
     }
 
@@ -84,6 +123,9 @@ class PayrollExecutionApiController {
     // [C-07 #63] 正式發布電子薪資單
     @PostMapping("/periods/{id}/publish")
     public ResponseEntity<?> publishPeriod(@PathVariable Long id) {
+        if (!canManageSalary()) {
+            return ResponseEntity.status(403).body(Map.of("message", "403 Forbidden：無權發布電子薪資單"));
+        }
         try {
             return ResponseEntity.ok(Map.of("message", "已正式發布薪資單並連動首頁通知", "data", calcService.publishPeriod(id)));
         } catch (Exception e) {
@@ -91,13 +133,20 @@ class PayrollExecutionApiController {
         }
     }
 
+    // 查全公司薪資單（補上 SALARY_MANAGE / ALL 權限控管）
     @GetMapping("/payslips")
-    public List<Payslip> getPayslips() {
-        return calcService.getAllPayslips();
+    public ResponseEntity<?> getPayslips() {
+        if (!canReadAllSalary()) {
+            return ResponseEntity.status(403).body(Map.of("message", "403 Forbidden：無權查詢全公司薪資單"));
+        }
+        return ResponseEntity.ok(calcService.getAllPayslips());
     }
 
     @PostMapping("/simulate")
     public ResponseEntity<?> simulate(@RequestBody Map<String, Object> req) {
+        if (!canManageSalary()) {
+            return ResponseEntity.status(403).body(Map.of("message", "403 Forbidden：無權執行薪資試算"));
+        }
         try {
             Long empId = Long.valueOf(req.get("employeeId").toString());
             Long periodId = Long.valueOf(req.get("periodId").toString());
@@ -115,6 +164,9 @@ class PayrollExecutionApiController {
     // [C-05 #61] 全員批次試算當月薪資
     @PostMapping("/batch-simulate/{periodId}")
     public ResponseEntity<?> batchSimulate(@PathVariable Long periodId) {
+        if (!canManageSalary()) {
+            return ResponseEntity.status(403).body(Map.of("message", "403 Forbidden：無權執行全員批次試算"));
+        }
         try {
             List<Payslip> drafts = calcService.batchCalculateDraftPayslips(periodId);
             return ResponseEntity.ok(Map.of(
@@ -129,6 +181,9 @@ class PayrollExecutionApiController {
     // [C-08 #64] 開立薪資單修訂版 (v1 -> v2)
     @PostMapping("/payslips/{id}/revise")
     public ResponseEntity<?> revisePayslip(@PathVariable Long id) {
+        if (!canManageSalary()) {
+            return ResponseEntity.status(403).body(Map.of("message", "403 Forbidden：無權開立薪資單修訂版"));
+        }
         try {
             Payslip revised = calcService.createPayslipRevision(id);
             return ResponseEntity.ok(Map.of(
@@ -140,7 +195,7 @@ class PayrollExecutionApiController {
         }
     }
 
-    // [C-09 #65] 員工依月份查詢本人已發布薪資單（管理員或猜他人 ID 一律回 403）
+    // [C-09 #65] 員工依月份查詢本人已發布薪資單（維持開放給一般員工）
     @GetMapping("/my-payslips")
     public ResponseEntity<?> getMyPayslips(
             @RequestParam(required = false) Long targetEmpId,

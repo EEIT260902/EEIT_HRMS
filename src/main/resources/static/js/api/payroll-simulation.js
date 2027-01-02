@@ -1,15 +1,44 @@
-const empNames = {
-    1: '林雅婷', 2: '陳建宏', 3: '王小明', 4: '張哲維', 5: '許雅筑',
-    6: '吳佳穎', 7: '鄭宇軒', 8: '蔡宗翰', 9: '黃詩涵', 10: '周志遠'
-};
+const ACTIVE_EMP_API = '/api/payroll/active-employees';
+let empMap = {};
 
-document.addEventListener('DOMContentLoaded', loadPeriods);
+function esc(str) {
+    if (typeof HrmsCommon !== 'undefined' && HrmsCommon.escapeHtml) {
+        return HrmsCommon.escapeHtml(str);
+    }
+    return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+    await Promise.all([loadActiveEmployees(), loadPeriods()]);
+});
 
 function notify(msg, isError = false) {
     if (typeof HrmsCommon !== 'undefined' && HrmsCommon.showToast) {
         HrmsCommon.showToast(msg, isError ? 'danger' : 'success');
     } else {
         alert(msg);
+    }
+}
+
+async function loadActiveEmployees() {
+    try {
+        const res = await HrmsCommon.apiFetch(ACTIVE_EMP_API);
+        const list = Array.isArray(res) ? res : (res.data || []);
+        empMap = {};
+        list.forEach(e => {
+            empMap[e.employeeId] = e.fullName;
+        });
+
+        const empSelect = document.getElementById('employeeId');
+        if (empSelect) {
+            empSelect.innerHTML = list.map(e =>
+                `<option value="${e.employeeId}">${esc(e.fullName)} (${esc(e.employeeNo)})</option>`
+            ).join('');
+            const wang = list.find(e => e.employeeNo === '20250210090000003');
+            if (wang) empSelect.value = wang.employeeId;
+        }
+    } catch (err) {
+        notify(err.message || '無法載入在職員工名單', true);
     }
 }
 
@@ -20,7 +49,7 @@ async function loadPeriods() {
         const res = await HrmsCommon.apiFetch('/api/payroll/periods');
         loadedPeriodsList = Array.isArray(res) ? res : (res.data || []);
         const optionsHtml = loadedPeriodsList.map(p =>
-            `<option value="${p.periodId}">${p.periodStart} ~ ${p.periodEnd} (${p.status})</option>`
+            `<option value="${p.periodId}">${esc(p.periodStart)} ~ ${esc(p.periodEnd)} (${esc(p.status)})</option>`
         ).join('');
 
         const sel = document.getElementById('periodId');
@@ -61,11 +90,11 @@ async function runBatchSimulation() {
         tbody.innerHTML = drafts.map(d => `
             <tr>
                 <td>#${d.payslipId}</td>
-                <td class="fw-bold">${d.employeeName || empNames[d.employeeId] || ('員工 #' + d.employeeId)}</td>
+                <td class="fw-bold">${esc(d.employeeName || empMap[d.employeeId] || ('員工 #' + d.employeeId))}</td>
                 <td>NT$ ${Number(d.grossAmount).toLocaleString()}</td>
                 <td class="text-danger">NT$ ${Number(d.deductionAmount).toLocaleString()}</td>
                 <td class="text-success fw-bold">NT$ ${Number(d.netAmount).toLocaleString()}</td>
-                <td><span class="badge bg-warning-subtle text-warning-emphasis">${d.status} (草稿)</span></td>
+                <td><span class="badge bg-warning-subtle text-warning-emphasis">${esc(d.status)} (草稿)</span></td>
             </tr>
         `).join('');
 

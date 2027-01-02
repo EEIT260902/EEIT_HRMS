@@ -1,14 +1,20 @@
 const PAYSLIP_API = '/api/payroll/payslips';
+const ACTIVE_EMP_API = '/api/payroll/active-employees';
 let publishedReports = [];
 let filteredReports = [];
+let empMap = {};
 
-// 對齊組長 SQL 裡的 10 位正式員工名單
-const empNames = {
-    1: '林雅婷', 2: '陳建宏', 3: '王小明', 4: '張哲維', 5: '許雅筑',
-    6: '吳佳穎', 7: '鄭宇軒', 8: '蔡宗翰', 9: '黃詩涵', 10: '周志遠'
-};
+function esc(str) {
+    if (typeof HrmsCommon !== 'undefined' && HrmsCommon.escapeHtml) {
+        return HrmsCommon.escapeHtml(str);
+    }
+    return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
 
-document.addEventListener('DOMContentLoaded', loadPublishedReports);
+document.addEventListener('DOMContentLoaded', async () => {
+    await loadActiveEmployees();
+    await loadPublishedReports();
+});
 
 function notify(msg, isError = false) {
     if (typeof HrmsCommon !== 'undefined' && HrmsCommon.showToast) {
@@ -18,15 +24,27 @@ function notify(msg, isError = false) {
     }
 }
 
+async function loadActiveEmployees() {
+    try {
+        const res = await HrmsCommon.apiFetch(ACTIVE_EMP_API);
+        const list = Array.isArray(res) ? res : (res.data || []);
+        empMap = {};
+        list.forEach(e => {
+            empMap[e.employeeId] = e.fullName;
+        });
+    } catch (err) {
+        console.error(err);
+    }
+}
+
 function getEmpName(r) {
-    return r.employeeName || empNames[r.employeeId] || `員工 #${r.employeeId}`;
+    return r.employeeName || empMap[r.employeeId] || `員工 #${r.employeeId}`;
 }
 
 function fmtMoney(val) {
     return 'NT$ ' + Number(val || 0).toLocaleString('zh-TW', { maximumFractionDigits: 0 });
 }
 
-// 僅載入「已正式發布 (PUBLISHED)」且為現行版本的薪資單
 async function loadPublishedReports() {
     try {
         const res = await HrmsCommon.apiFetch(PAYSLIP_API);
@@ -52,7 +70,7 @@ function renderReportTable(list) {
         const name = getEmpName(r);
         return `
             <tr>
-                <td class="fw-bold">${name}</td>
+                <td class="fw-bold">${esc(name)}</td>
                 <td>週期 #${r.periodId} <span class="badge bg-light text-dark border ms-1">v${r.revisionNo}</span></td>
                 <td class="text-success fw-semibold">${fmtMoney(r.grossAmount)}</td>
                 <td class="text-danger">${fmtMoney(r.deductionAmount)}</td>
@@ -65,7 +83,6 @@ function renderReportTable(list) {
     }).join('');
 }
 
-// 關鍵字篩選
 function filterTable() {
     const kw = document.getElementById('searchInput').value.trim().toLowerCase();
     filteredReports = publishedReports.filter(r => {
@@ -84,7 +101,6 @@ function resetFilters() {
     renderReportTable(filteredReports);
 }
 
-// 一鍵匯出 CSV 報表（含 UTF-8 BOM 防止 Excel 中文亂碼）
 function exportCsv() {
     if (filteredReports.length === 0) {
         notify('目前無可匯出的已發布薪資資料', true);

@@ -1,14 +1,20 @@
 const PAYSLIP_API = '/api/payroll/payslips';
+const ACTIVE_EMP_API = '/api/payroll/active-employees';
 let allPayslips = [];
+let empMap = {};
 let currentViewingPayslip = null;
 
-// 對齊組長 SQL 裡的 10 位正式員工名單
-const empNames = {
-    1: '林雅婷', 2: '陳建宏', 3: '王小明', 4: '張哲維', 5: '許雅筑',
-    6: '吳佳穎', 7: '鄭宇軒', 8: '蔡宗翰', 9: '黃詩涵', 10: '周志遠'
-};
+function esc(str) {
+    if (typeof HrmsCommon !== 'undefined' && HrmsCommon.escapeHtml) {
+        return HrmsCommon.escapeHtml(str);
+    }
+    return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
 
-document.addEventListener('DOMContentLoaded', loadPayslips);
+document.addEventListener('DOMContentLoaded', async () => {
+    await loadActiveEmployees();
+    await loadPayslips();
+});
 
 function notify(msg, isError = false) {
     if (typeof HrmsCommon !== 'undefined' && HrmsCommon.showToast) {
@@ -18,8 +24,21 @@ function notify(msg, isError = false) {
     }
 }
 
+async function loadActiveEmployees() {
+    try {
+        const res = await HrmsCommon.apiFetch(ACTIVE_EMP_API);
+        const list = Array.isArray(res) ? res : (res.data || []);
+        empMap = {};
+        list.forEach(e => {
+            empMap[e.employeeId] = e.fullName;
+        });
+    } catch (err) {
+        console.error(err);
+    }
+}
+
 function getEmpName(s) {
-    return s.employeeName || empNames[s.employeeId] || `員工 #${s.employeeId}`;
+    return s.employeeName || empMap[s.employeeId] || `員工 #${s.employeeId}`;
 }
 
 async function loadPayslips() {
@@ -59,14 +78,14 @@ function renderTable(list) {
 
     tbody.innerHTML = list.map(s => `
         <tr>
-            <td class="fw-medium">${getEmpName(s)}</td>
+            <td class="fw-medium">${esc(getEmpName(s))}</td>
             <td>週期 #${s.periodId}</td>
             <td>
                 <span class="badge bg-light text-dark border">v${s.revisionNo}</span>
                 ${s.isCurrent ? '<small class="text-success fw-semibold ms-1">(現行)</small>' : '<small class="text-muted ms-1">(歷史)</small>'}
             </td>
             <td class="fw-bold text-dark">${fmtMoney(s.netAmount)}</td>
-            <td>${statusMap[s.status] || s.status}</td>
+            <td>${statusMap[s.status] || esc(s.status)}</td>
             <td class="text-end">
                 <button type="button" class="btn btn-sm btn-outline-primary" onclick="openPayslipDetail(${s.payslipId})">查看明細</button>
             </td>
@@ -97,13 +116,13 @@ function openPayslipDetail(id) {
     const itemsBody = document.getElementById('detailItemsBody');
     itemsBody.innerHTML = (s.items || []).map(it => `
         <tr>
-            <td><code>${it.componentCodeSnapshot}</code></td>
-            <td>${it.componentNameSnapshot}</td>
+            <td><code>${esc(it.componentCodeSnapshot)}</code></td>
+            <td>${esc(it.componentNameSnapshot)}</td>
             <td>${it.itemType === 'EARNING'
                 ? '<span class="badge bg-success-subtle text-success">應發加項</span>'
                 : '<span class="badge bg-danger-subtle text-danger">法定代扣</span>'}</td>
             <td class="fw-semibold">${fmtMoney(it.amount)}</td>
-            <td class="text-muted small">${it.calculationBasis || '—'}</td>
+            <td class="text-muted small">${esc(it.calculationBasis || '—')}</td>
         </tr>
     `).join('');
 
@@ -111,7 +130,6 @@ function openPayslipDetail(id) {
     if (dialog) dialog.showModal();
 }
 
-// [C-08 #64] 呼叫後端 API 開立修訂版 (v1 -> v2)，保留原版歷史快照
 async function createRevision() {
     if (!currentViewingPayslip) return;
     const empName = getEmpName(currentViewingPayslip);
