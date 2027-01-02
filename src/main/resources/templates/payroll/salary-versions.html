@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://thymeleaf.org"
+      th:replace="~{common/layout :: layout('員工核薪基準', ~{::#payrollContent})}">
+<body>
+<div id="payrollContent">
+    <div th:replace="~{payroll/_nav :: tabs('salary-versions')}"></div>
+
+    <!-- 視圖 1：列表主畫面 -->
+    <div id="listView">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+                <div class="small text-muted fw-semibold">薪資與薪酬 / C-02</div>
+                <h3 class="fw-bold mb-1">員工核薪與版本</h3>
+                <p class="text-muted small mb-0">核薪版本與多項金額；調薪建立新版本，不覆寫舊紀錄。</p>
+            </div>
+            <button type="button" class="btn btn-primary" onclick="showFormView()">
+                <i class="bi bi-plus-lg me-1"></i>新增核薪基準
+            </button>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <div class="row g-2 align-items-end mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label small text-muted mb-1">搜尋員工</label>
+                        <input type="text" class="form-control form-control-sm" id="searchInput" placeholder="輸入員工姓名或工號..." oninput="filterTable()">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted mb-1">狀態</label>
+                        <select class="form-select form-select-sm" id="statusFilter" onchange="filterTable()">
+                            <option value="ALL">全部</option>
+                            <option value="ACTIVE">生效中</option>
+                            <option value="DRAFT">草稿</option>
+                            <option value="INACTIVE">已停用</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary w-100" onclick="resetFilters()">清除條件</button>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>員工</th>
+                                <th>生效日</th>
+                                <th>結束日（不含）</th>
+                                <th>狀態</th>
+                                <th class="text-end">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="versionTableBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
+                    <span class="small text-muted" id="recordCount">共 0 筆 · 第 1/1 頁</span>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary" disabled>上一頁</button>
+                        <button type="button" class="btn btn-outline-secondary" disabled>下一頁</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 視圖 2：明細唯讀視圖 -->
+    <div id="detailView" hidden>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <div class="small text-muted fw-semibold">薪資與薪酬 / 員工核薪與版本</div>
+                <h3 class="fw-bold mb-1" id="detailPageTitle">員工核薪與版本 #1</h3>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="showListView()">← 回到清單</button>
+                <button type="button" class="btn btn-sm btn-primary" onclick="createNewVersionFromDetail()">建立新版本 (調薪)</button>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0">基本資料</h5>
+                    <span id="detailStatusBadge"></span>
+                </div>
+                <div class="row g-3 small">
+                    <div class="col-md-3"><span class="text-muted d-block">員工</span><strong id="detailEmpName">—</strong></div>
+                    <div class="col-md-3"><span class="text-muted d-block">生效日</span><strong id="detailEffectiveFrom">—</strong></div>
+                    <div class="col-md-3"><span class="text-muted d-block">結束日（不含）</span><strong id="detailEffectiveTo">—</strong></div>
+                    <div class="col-md-3"><span class="text-muted d-block">狀態</span><span id="detailStatusInnerBadge"></span></div>
+                    <div class="col-12"><span class="text-muted d-block">備註</span><span id="detailRemark">—</span></div>
+                </div>
+                <div class="text-muted small mt-3 pt-2 border-top" id="detailMetaText"></div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h5 class="fw-bold mb-3">核薪項目明細</h5>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr><th>薪資項目</th><th>金額</th><th>備註</th></tr>
+                        </thead>
+                        <tbody id="detailItemsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 視圖 3：新增／調薪表單 -->
+    <div id="formView" hidden>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <div class="small text-muted fw-semibold">薪資與薪酬 / C-02</div>
+                <h3 class="fw-bold mb-1" id="formPageTitle">新增員工核薪與版本</h3>
+                <p class="text-muted small mb-0">同員工同生效日受資料庫唯一鍵保護，禁止重複覆蓋。</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="showListView()">取消返回</button>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <form onsubmit="saveSalaryVersion(event)">
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">員工 <span class="text-danger">*</span></label>
+                            <select id="employeeId" class="form-select" required>
+    <option value="">載入在職員工名單中...</option>
+</select>
+
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">生效日 <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control" id="effectiveFrom" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">結束日（不含）</label>
+                            <input type="date" class="form-control" id="effectiveTo">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">狀態</label>
+                            <select class="form-select" id="status">
+                                <option value="ACTIVE">生效中 (ACTIVE)</option>
+                                <option value="DRAFT">草稿 (DRAFT)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label small fw-semibold">備註</label>
+                            <input type="text" class="form-control" id="remark" placeholder="例如：年度調薪、試用期滿轉正">
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0">核薪項目明細</h6>
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="addItemRow()">＋ 加一列薪資項目</button>
+                    </div>
+                    <div id="structureItemsContainer" class="mb-4"></div>
+
+                    <div class="d-flex gap-2 pt-3 border-top">
+                        <button type="submit" class="btn btn-primary px-4">儲存核薪版本</button>
+                        <button type="button" class="btn btn-light border" onclick="showListView()">取消</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script th:src="@{/js/api/salary-versions.js}"></script>
+</div>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+<aside id="hrmsSidebar" class="hrms-sidebar admin-console-sidebar" th:fragment="adminSidebar">
+    <div class="sidebar-top-row">
+        <a th:href="@{/admin}"
+           class="nav-item-home-icon"
+           th:classappend="${currentUri == '/admin'} ? ' active'"
+           title="系統管理主控台首頁"
+           aria-label="系統管理主控台首頁">
+            <svg class="nav-ico" viewBox="0 0 24 24" width="18" height="18" fill="none"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            </svg>
+        </a>
+
+        <button id="sidebarToggleBtn"
+                type="button"
+                class="sidebar-collapse-btn"
+                title="收縮／展開側邊欄"
+                aria-label="收縮／展開側邊欄">
+            <svg class="icon-collapse-svg" viewBox="0 0 24 24" width="17" height="17" fill="none"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                <line x1="9" y1="3" x2="9" y2="21"></line>
+                <polyline class="collapse-chevron" points="15 9 12 12 15 15"></polyline>
+            </svg>
+        </button>
+    </div>
+
+    <nav class="hrms-nav-scroll">
+        <div class="hrms-nav-group" data-group-key="admin-overview">
+            <button type="button" class="hrms-nav-group-toggle">
+                <span>維運主控台</span>
+                <i class="bi bi-chevron-down group-arrow"></i>
+            </button>
+            <div class="hrms-nav-group-items">
+                <a class="hrms-nav-link"
+                   title="系統與資安總覽"
+                   th:classappend="${currentUri == '/admin' ? 'active' : ''}"
+                   th:href="@{/admin}">
+                    <i class="bi bi-activity"></i>
+                    <span>系統與資安總覽</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="hrms-nav-group" data-group-key="admin-governance">
+            <button type="button" class="hrms-nav-group-toggle">
+                <span>帳號與資安治理</span>
+                <i class="bi bi-chevron-down group-arrow"></i>
+            </button>
+            <div class="hrms-nav-group-items">
+                <a class="hrms-nav-link"
+                   title="帳號與個人權限"
+                   sec:authorize="hasAnyAuthority('USER_READ','USER_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/admin/users') ? 'active' : ''}"
+                   th:href="@{/admin/users}">
+                    <i class="bi bi-person-lock"></i>
+                    <span>帳號與個人權限</span>
+                </a>
+                <a class="hrms-nav-link"
+                   title="角色權限設定"
+                   sec:authorize="hasAnyAuthority('ROLE_READ','ROLE_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/admin/roles') ? 'active' : ''}"
+                   th:href="@{/admin/roles}">
+                    <i class="bi bi-shield-shaded"></i>
+                    <span>角色權限設定</span>
+                </a>
+                <a class="hrms-nav-link"
+                   title="敏感權限雙人覆核"
+                   sec:authorize="hasAnyAuthority('USER_MANAGE','ROLE_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/admin/sensitive-requests') ? 'active' : ''}"
+                   th:href="@{/admin/sensitive-requests}">
+                    <i class="bi bi-shield-check"></i>
+                    <span>敏感權限雙人覆核</span>
+                </a>
+                <a class="hrms-nav-link"
+                   title="安全稽核日誌"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/admin/audit-logs') ? 'active' : ''}"
+                   th:href="@{/admin/audit-logs}">
+                    <i class="bi bi-journal-code"></i>
+                    <span>安全稽核日誌</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="hrms-nav-group" data-group-key="admin-org-ref"
+             sec:authorize="hasAnyAuthority('DEPT_READ','POSITION_READ','EMPLOYEE_READ')">
+            <button type="button" class="hrms-nav-group-toggle">
+                <span>組織資料檢視</span>
+                <i class="bi bi-chevron-down group-arrow"></i>
+            </button>
+            <div class="hrms-nav-group-items">
+                <a class="hrms-nav-link"
+                   title="員工資料名冊"
+                   sec:authorize="hasAnyAuthority('EMPLOYEE_READ','EMPLOYEE_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/employee/employees') ? 'active' : ''}"
+                   th:href="@{/employee/employees}">
+                    <i class="bi bi-people"></i>
+                    <span>員工資料名冊</span>
+                </a>
+                <a class="hrms-nav-link"
+                   title="部門架構檢視"
+                   sec:authorize="hasAnyAuthority('DEPT_READ','DEPT_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/employee/departments') ? 'active' : ''}"
+                   th:href="@{/employee/departments}">
+                    <i class="bi bi-diagram-3"></i>
+                    <span>部門架構檢視</span>
+                </a>
+                <a class="hrms-nav-link"
+                   title="職位清單檢視"
+                   sec:authorize="hasAnyAuthority('POSITION_READ','POSITION_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/employee/positions') ? 'active' : ''}"
+                   th:href="@{/employee/positions}">
+                    <i class="bi bi-briefcase"></i>
+                    <span>職位清單檢視</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="hrms-sidebar-footer" sec:authorize="isAuthenticated()">
+        <form th:action="@{/logout}" method="post" class="m-0">
+            <button type="submit" class="btn btn-secondary btn-sm sidebar-logout-btn admin-logout-btn" title="登出管理中心">
+                <svg class="nav-ico" viewBox="0 0 24 24" width="16" height="16" fill="none"
+                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                    <polyline points="16 17 21 12 16 7"></polyline>
+                    <line x1="21" y1="12" x2="9" y2="12"></line>
+                </svg>
+                <span class="nav-label">登出管理中心</span>
+            </button>
+        </form>
+    </div>
+</aside>
+</body>
+</html>

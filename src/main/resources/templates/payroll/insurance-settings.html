@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://thymeleaf.org"
+      th:replace="~{common/layout :: layout('眷屬與勞退自提', ~{::#payrollContent})}">
+<body>
+<div id="payrollContent">
+    <div th:replace="~{payroll/_nav :: tabs('insurance-settings')}"></div>
+
+    <div class="mb-3">
+        <div class="small text-muted fw-semibold">薪資與薪酬 / C-03</div>
+        <h3 class="fw-bold mb-1">設定眷屬與勞退自提</h3>
+        <p class="text-muted small mb-0">維護健保眷屬加保口數（0–3 口）與勞退自提比例（0–6%），並即時預覽每月自付額。</p>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-3">投保與自提參數設定</h5>
+                    <form onsubmit="saveInsuranceSetting(event)">
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">員工 <span class="text-danger">*</span></label>
+                           <select id="employeeId" class="form-select" onchange="onEmployeeChange()" required>
+    <option value="">載入在職員工名單中...</option>
+</select>
+
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">適用投保薪資級距 (NT$)</label>
+                            <input type="number" class="form-control" id="insuredSalary" value="58400" oninput="recalculatePreview()">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">健保眷屬口數 (0–3 口) <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" id="dependentsCount" min="0" max="3" value="0" oninput="recalculatePreview()" required>
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label small fw-semibold">勞退自提比例 (0–6%) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.5" class="form-control" id="voluntaryPensionRate" min="0" max="6" value="0" oninput="recalculatePreview()" required>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="submit" class="btn btn-primary">儲存設定</button>
+                            <button type="button" class="btn btn-outline-danger" onclick="testBackendValidation()">測試異常值攔截 (5口 / 10%)</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-1">每月自付額即時預覽</h5>
+                    <p class="text-muted small mb-4">調整左側口數或比例時將即時重新試算。</p>
+
+                    <div class="list-group list-group-flush mb-3">
+                        <div class="list-group-item d-flex justify-content-between px-0">
+                            <span class="text-muted">勞保自付額 (參考)</span>
+                            <strong id="previewLabor">NT$ 0</strong>
+                        </div>
+                        <div class="list-group-item d-flex justify-content-between px-0">
+                            <span class="text-muted">健保自付額 (本人+眷屬)</span>
+                            <strong id="previewHealth">NT$ 0</strong>
+                        </div>
+                        <div class="list-group-item d-flex justify-content-between px-0">
+                            <span class="text-muted">勞退自提金額</span>
+                            <strong id="previewPension">NT$ 0</strong>
+                        </div>
+                        <div class="list-group-item d-flex justify-content-between px-0 bg-light rounded px-2 mt-2">
+                            <span class="fw-bold">每月預計自付合計</span>
+                            <strong class="text-primary fs-5" id="previewTotal">NT$ 0</strong>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-light border small text-muted mb-0">
+                        <strong>計費說明：</strong> 健保自付額依「本人 + 計費眷屬口數（上限 3 口）」倍數計算；勞退自提依投保薪資乘以自提百分比（最高 6%）。
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script th:src="@{/js/api/insurance-settings.js}"></script>
+</div>
+</body>
+</html>

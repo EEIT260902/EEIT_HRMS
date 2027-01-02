@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"
+      xmlns:th="http://thymeleaf.org"
+      th:replace="~{common/layout :: layout('薪資項目', ~{::#payrollContent})}">
+<body>
+
+<div id="payrollContent">
+
+    <!-- 薪酬模組子分頁導覽列 -->
+    <div class="d-flex flex-wrap gap-2 mb-4 pb-2 border-bottom">
+        <a class="btn btn-sm btn-primary fw-semibold" th:href="@{/payroll/components}">薪資項目</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/payroll/salary-versions}">員工核薪基準</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/payroll/insurance-settings}">眷屬與勞退自提</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/payroll/brackets}">勞健保級距</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/payroll/rates}">保險費率設定</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/payroll/periods}">薪資週期與結算</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/payroll/simulation}">批次薪資試算</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/payroll/payslips}">薪資單清冊與發布</a>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/payroll/my-pay}">我的薪資單</a>
+    </div>
+
+    <!-- ================= 視圖 1：列表主畫面 ================= -->
+    <div id="listView">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+                <div class="small text-muted fw-semibold">薪資與薪酬 / C-01</div>
+                <h3 class="fw-bold mb-1">薪資項目管理</h3>
+                <p class="text-muted small mb-0">主檔維護收入、扣款及計算預設。</p>
+            </div>
+            <div>
+                <button type="button" class="btn btn-primary" onclick="showFormView()">
+                    <i class="bi bi-plus-lg me-1"></i>新增薪資項目
+                </button>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <!-- 搜尋與篩選工具列 -->
+                <div class="row g-2 align-items-end mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label small text-muted mb-1">關鍵字搜尋</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+                            <input type="text" class="form-control" id="searchInput" placeholder="搜尋代碼或項目名稱..." oninput="filterTable()">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small text-muted mb-1">狀態</label>
+                        <select class="form-select form-select-sm" id="statusFilter" onchange="filterTable()">
+                            <option value="ALL">全部</option>
+                            <option value="ACTIVE">啟用</option>
+                            <option value="INACTIVE">停用</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small text-muted mb-1">開始日期</label>
+                        <input type="date" class="form-control form-control-sm" id="dateFrom">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small text-muted mb-1">截止日期</label>
+                        <input type="date" class="form-control form-control-sm" id="dateTo">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary w-100" onclick="resetFilters()">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i>清除條件
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 資料表格 -->
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>代碼</th>
+                                <th>項目名稱</th>
+                                <th>類別</th>
+                                <th>預設金額</th>
+                                <th>狀態</th>
+                                <th class="text-end">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="componentTableBody"></tbody>
+                    </table>
+                </div>
+
+                <!-- 分頁與筆數資訊 -->
+                <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
+                    <span class="small text-muted" id="recordCount">共 0 筆 · 第 1/1 頁</span>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary" disabled>上一頁</button>
+                        <button type="button" class="btn btn-outline-secondary" disabled>下一頁</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <a class="btn btn-sm btn-outline-primary" th:href="@{/payroll/salary-versions}">
+                前往員工核薪基準 <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- ================= 視圖 2：新增 / 編輯表單 ================= -->
+    <div id="formView" hidden>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <div class="small text-muted fw-semibold">薪資與薪酬 / C-01</div>
+                <h3 class="fw-bold mb-1" id="formPageTitle">新增薪資項目</h3>
+                <p class="text-muted small mb-0">星號欄位為必填輸入，金額一律精準控管且已引用項目禁止硬刪除。</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="showListView()">
+                <i class="bi bi-x-lg me-1"></i>取消返回
+            </button>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <form onsubmit="saveComponent(event)">
+                    <input type="hidden" id="componentId">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">代碼 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="componentCode" placeholder="例如：BASE" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">項目名稱 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="componentName" placeholder="例如：本薪" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">類別 <span class="text-danger">*</span></label>
+                            <select class="form-select" id="componentType">
+                                <option value="EARNING">收入</option>
+                                <option value="DEDUCTION">扣款</option>
+                                <option value="EMPLOYER_CONTRIBUTION">雇主負擔</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">預設金額 <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="0" class="form-control" id="defaultAmount" placeholder="52000" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">計稅 <span class="text-danger">*</span></label>
+                            <select class="form-select" id="isTaxable">
+                                <option value="true">是（應稅）</option>
+                                <option value="false">否（免稅）</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">狀態 <span class="text-danger">*</span></label>
+                            <select class="form-select" id="isActive">
+                                <option value="true">啟用</option>
+                                <option value="false">停用</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary px-4">
+                                <i class="bi bi-check2 me-1"></i>儲存
+                            </button>
+                            <button type="button" class="btn btn-light border" onclick="showListView()">取消</button>
+                        </div>
+                        <button type="button" id="btnDeleteInForm" class="btn btn-outline-danger" onclick="deleteCurrentItem()">
+                            <i class="bi bi-trash me-1"></i>刪除項目
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script th:src="@{/js/api/salary-components.js}"></script>
+
+</div>
+
+</body>
+</html>

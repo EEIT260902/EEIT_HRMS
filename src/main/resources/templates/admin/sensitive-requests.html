@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{common/layout :: layout('敏感權限雙人覆核', ~{::section})}">
+<body>
+<section>
+    <div class="hrms-card">
+        <div class="hrms-card-header">
+            <div class="d-flex align-items-center gap-2">
+                <span><i class="bi bi-list-check text-theme-primary me-2"></i>敏感權限申請與覆核清單</span>
+                <span class="badge badge-soft-neutral" th:text="${'共 ' + #lists.size(requests) + ' 筆'}">0 筆</span>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#submitSensitiveModal">
+                <i class="bi bi-plus-circle me-1"></i>提出敏感權限申請
+            </button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hrms">
+                <thead>
+                <tr>
+                    <th>單號 / 時間</th>
+                    <th>受益帳號</th>
+                    <th>申請權限與範圍</th>
+                    <th>效期與申請事由</th>
+                    <th>申請 / 覆核軌跡</th>
+                    <th>狀態</th>
+                    <th class="text-end">作業</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(requests)}">
+                    <td colspan="7" class="text-center text-muted py-5">
+                        目前尚無敏感權限雙人覆核申請紀錄
+                    </td>
+                </tr>
+                <tr th:each="r : ${requests}">
+                    <td>
+                        <div class="fw-bold font-monospace small" th:text="${'#' + r.requestId}">#1</div>
+                        <div class="text-muted" style="font-size: 0.75rem;"
+                             th:text="${r.createdAt != null ? #temporals.format(r.createdAt, 'yyyy-MM-dd HH:mm') : '-'}">2026-01-01</div>
+                    </td>
+                    <td>
+                        <div class="fw-semibold" th:text="${r.targetDisplayName}">使用者</div>
+                        <div class="small text-muted font-monospace" th:text="${r.targetUsername}">username</div>
+                    </td>
+                    <td>
+                        <div class="fw-semibold small" th:text="${r.permissionName}">薪資管理</div>
+                        <div class="d-flex align-items-center gap-1 mt-1">
+                            <code class="small" th:text="${r.permissionCode}">SALARY_MANAGE</code>
+                            <span class="badge badge-soft-info" th:text="${r.dataScope}">COMPANY</span>
+                        </div>
+                    </td>
+                    <td style="max-width: 260px;">
+                        <div class="small fw-semibold mb-1" th:text="${'授權效期：' + r.validDays + ' 天'}">30 天</div>
+                        <div class="small text-muted" th:text="${r.reason}">申請事由</div>
+                    </td>
+                    <td class="small">
+                        <div>申請人：<strong th:text="${r.requesterName}">admin</strong></div>
+                        <div th:each="ap : ${r.approvals}" class="mt-1">
+                            <span class="badge"
+                                  th:classappend="${ap.decision == 'APPROVED' ? 'badge-soft-success' : 'badge-soft-danger'}"
+                                  th:text="${ap.decision == 'APPROVED' ? '核准' : '駁回'}">核准</span>
+                            <span th:text="${ap.approverName}">admin2</span>
+                            <span th:if="${ap.comment != null and !#strings.isEmpty(ap.comment)}"
+                                  class="text-muted" th:text="${'（' + ap.comment + '）'}">意見</span>
+                        </div>
+                        <div th:if="${r.executorName != null}" class="text-muted mt-1" style="font-size: 0.75rem;">
+                            執行生效：<span th:text="${r.executorName}">admin</span>
+                        </div>
+                    </td>
+                    <td>
+                        <span th:switch="${r.status}">
+                            <span th:case="'PENDING'" class="badge badge-soft-warning">待第二人覆核</span>
+                            <span th:case="'APPROVED'" class="badge badge-soft-teal">已核准待執行</span>
+                            <span th:case="'EXECUTED'" class="badge badge-soft-success">已生效執行</span>
+                            <span th:case="'REJECTED'" class="badge badge-soft-danger">已駁回</span>
+                            <span th:case="'EXPIRED'" class="badge badge-soft-neutral">已逾時失效</span>
+                            <span th:case="*" class="badge badge-soft-neutral" th:text="${r.status}">狀態</span>
+                        </span>
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <th:block th:if="${r.status == 'PENDING'}">
+                            <th:block th:if="${currentUserId != null and currentUserId != r.requestedBy and currentUserId != r.targetUserId}">
+                                <button type="button" class="btn btn-sm btn-success"
+                                        data-action="approveRequest"
+                                        th:data-id="${r.requestId}"
+                                        th:data-target="${r.targetDisplayName + ' (' + r.targetUsername + ')'}"
+                                        th:data-perm="${r.permissionName + ' [' + r.dataScope + ']'}"
+                                        onclick="approveRequest(this)">
+                                    核准
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-danger ms-1"
+                                        data-action="rejectRequest"
+                                        th:data-id="${r.requestId}"
+                                        th:data-target="${r.targetDisplayName + ' (' + r.targetUsername + ')'}"
+                                        th:data-perm="${r.permissionName + ' [' + r.dataScope + ']'}"
+                                        onclick="rejectRequest(this)">
+                                    駁回
+                                </button>
+                            </th:block>
+                            <span th:if="${currentUserId == r.requestedBy}" class="small text-muted">
+                                待其他管理員覆核
+                            </span>
+                            <span th:if="${currentUserId != r.requestedBy and currentUserId == r.targetUserId}" class="small text-muted">
+                                受益人迴避覆核
+                            </span>
+                        </th:block>
+
+                        <th:block th:if="${r.status == 'APPROVED'}">
+                            <button th:if="${currentUserId != r.targetUserId}"
+                                    type="button" class="btn btn-sm btn-primary"
+                                    th:data-id="${r.requestId}"
+                                    th:data-summary="${'執行敏感權限申請 #' + r.requestId + '：' + r.targetDisplayName + ' - ' + r.permissionName}"
+                                    onclick="executeSensitiveGrant(this)">
+                                <i class="bi bi-key-fill me-1"></i>驗證金鑰並執行
+                            </button>
+                            <span th:if="${currentUserId == r.targetUserId}" class="small text-muted">
+                                需由非受益管理員執行
+                            </span>
+                        </th:block>
+
+                        <span th:if="${r.status != 'PENDING' and r.status != 'APPROVED'}" class="small text-muted">—</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="modal fade" id="submitSensitiveModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form id="submitSensitiveForm" class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">提出敏感權限申請</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">受益帳號</label>
+                        <select id="srTargetUserId" class="form-select" required>
+                            <option value="">請選擇要授予權限的帳號</option>
+                            <option th:each="acc : ${accounts}"
+                                    th:if="${acc.isActive}"
+                                    th:value="${acc.userId}"
+                                    th:text="${(acc.employeeName != null ? acc.employeeName : acc.username) + ' (' + acc.username + ')'}">
+                                user
+                            </option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">敏感權限項目</label>
+                        <select id="srPermissionId" class="form-select" required>
+                            <option value="">請選擇敏感權限</option>
+                            <option th:each="p : ${sensitivePermissions}"
+                                    th:value="${p.permissionId}"
+                                    th:text="${'[' + p.moduleCode + '] ' + p.permissionName + ' (' + p.permissionCode + ')'}">
+                                perm
+                            </option>
+                        </select>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-7">
+                            <label class="form-label small fw-semibold">資料存取範圍</label>
+                            <select id="srDataScope" class="form-select" required>
+                                <option value="ALL">全公司</option>
+                                <option value="DIRECT_REPORTS">直屬團隊</option>
+                                <option value="ASSIGNED">指定單位</option>
+                                <option value="SELF">僅限本人</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-5">
+                            <label class="form-label small fw-semibold">授權有效天數</label>
+                            <input type="number" id="srValidDays" class="form-control" min="1" max="365" value="30" required>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label small fw-semibold">申請事由</label>
+                        <textarea id="srReason" class="form-control" rows="3" maxlength="500"
+                                  placeholder="請輸入申請原因" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-action="cancel" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary" data-action="submitRequest">送出申請</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="reviewSensitiveModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form id="reviewSensitiveForm" class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="reviewModalTitle">覆核敏感權限申請</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="rvRequestId">
+                    <input type="hidden" id="rvDecision">
+                    <div class="p-3 rounded-3 mb-3" style="background: var(--hrms-surface-alt);">
+                        <div class="small text-muted">覆核標的</div>
+                        <div class="fw-bold" id="rvTargetSummary">-</div>
+                        <div class="small text-theme-primary fw-semibold mt-1" id="rvPermSummary">-</div>
+                    </div>
+                    <div>
+                        <label class="form-label small fw-semibold" id="rvCommentLabel">覆核意見（選填）</label>
+                        <textarea id="rvComment" class="form-control" rows="2" maxlength="500"
+                                  placeholder="可記錄核准依據或駁回原因"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-action="cancel" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" id="rvSubmitBtn" class="btn btn-success">確認核准</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('submitSensitiveForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                targetUserId: Number(document.getElementById('srTargetUserId').value),
+                permissionId: Number(document.getElementById('srPermissionId').value),
+                dataScope: document.getElementById('srDataScope').value,
+                validDays: Number(document.getElementById('srValidDays').value) || 30,
+                reason: document.getElementById('srReason').value.trim()
+            };
+            try {
+                const res = await HrmsCommon.apiFetch('/api/admin/sensitive-requests', {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                HrmsCommon.showToast(res.message);
+                setTimeout(() => window.location.reload(), 450);
+            } catch (err) {
+                HrmsCommon.showToast(err.message, 'danger');
+            }
+        });
+
+        function openReviewModal(btn, decision) {
+            document.getElementById('rvRequestId').value = btn.dataset.id;
+            document.getElementById('rvDecision').value = decision;
+            document.getElementById('rvTargetSummary').textContent = btn.dataset.target || '';
+            document.getElementById('rvPermSummary').textContent = btn.dataset.perm || '';
+            const commentEl = document.getElementById('rvComment');
+            commentEl.value = '';
+
+            const isApprove = decision === 'APPROVED';
+            commentEl.required = !isApprove;
+            commentEl.placeholder = isApprove ? '可選填核准依據或備註' : '請填寫駁回此筆申請的原因（必填）';
+            document.getElementById('rvCommentLabel').innerHTML = isApprove
+                ? '覆核意見（選填）'
+                : '駁回原因 <span class="text-danger">*</span>';
+            document.getElementById('reviewModalTitle').textContent = isApprove ? '核准敏感權限申請' : '駁回敏感權限申請';
+            const submitBtn = document.getElementById('rvSubmitBtn');
+            submitBtn.textContent = isApprove ? '確認核准' : '確認駁回';
+            submitBtn.className = isApprove ? 'btn btn-success' : 'btn btn-danger';
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('reviewSensitiveModal')).show();
+        }
+
+        function approveRequest(btn) {
+            openReviewModal(btn, 'APPROVED');
+        }
+
+        function rejectRequest(btn) {
+            openReviewModal(btn, 'REJECTED');
+        }
+
+        document.getElementById('reviewSensitiveForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('rvRequestId').value;
+            const decision = document.getElementById('rvDecision').value;
+            const comment = document.getElementById('rvComment').value.trim();
+            if (decision === 'REJECTED' && !comment) {
+                HrmsCommon.showToast('駁回申請時請填寫駁回原因', 'warning');
+                return;
+            }
+            const payload = { decision, comment };
+            try {
+                const res = await HrmsCommon.apiFetch(`/api/admin/sensitive-requests/${id}/review`, {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                HrmsCommon.showToast(res.message);
+                setTimeout(() => window.location.reload(), 450);
+            } catch (err) {
+                HrmsCommon.showToast(err.message, 'danger');
+            }
+        });
+
+        function executeSensitiveGrant(btn) {
+            const id = btn.dataset.id;
+            const summary = btn.dataset.summary;
+            HrmsCommon.authorizeWithDynamicKey(summary, async (dynamicKey) => {
+                const res = await HrmsCommon.apiFetch(`/api/admin/sensitive-requests/${id}/execute`, {
+                    method: 'POST',
+                    headers: { 'X-Dynamic-Auth-Key': dynamicKey }
+                });
+                HrmsCommon.showToast(res.message);
+                setTimeout(() => window.location.reload(), 450);
+            });
+        }
+    </script>
+</section>
+</body>
+</html>

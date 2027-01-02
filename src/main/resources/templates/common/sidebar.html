@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+<aside id="hrmsSidebar" class="hrms-sidebar" th:fragment="sidebar">
+    <div class="sidebar-top-row">
+        <a th:href="@{/}"
+           class="nav-item-home-icon"
+           th:classappend="${currentUri == '/'} ? ' active'"
+           title="首頁（個人工作台）"
+           aria-label="首頁（個人工作台）">
+            <svg class="nav-ico" viewBox="0 0 24 24" width="18" height="18" fill="none"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 10.5L12 3l9 7.5"></path>
+                <path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"></path>
+            </svg>
+        </a>
+
+        <button id="sidebarToggleBtn"
+                type="button"
+                class="sidebar-collapse-btn"
+                title="收縮／展開側邊欄"
+                aria-label="收縮／展開側邊欄">
+            <svg class="icon-collapse-svg" viewBox="0 0 24 24" width="17" height="17" fill="none"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                <line x1="9" y1="3" x2="9" y2="21"></line>
+                <polyline class="collapse-chevron" points="15 9 12 12 15 15"></polyline>
+            </svg>
+        </button>
+    </div>
+
+    <nav class="hrms-nav-scroll">
+        <div class="hrms-nav-group" data-group-key="self" th:if="${currentEmployeeId != null}">
+            <button type="button" class="hrms-nav-group-toggle">
+                <span>個人服務</span>
+                <i class="bi bi-chevron-down group-arrow"></i>
+            </button>
+            <div class="hrms-nav-group-items">
+                <a class="hrms-nav-link"
+                   title="個人工作台"
+                   th:classappend="${currentUri == '/' ? 'active' : ''}"
+                   th:href="@{/}">
+                    <i class="bi bi-grid-1x2"></i>
+                    <span>個人工作台</span>
+                </a>
+                <a class="hrms-nav-link"
+                   title="個人資料維護"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/employee/profile') ? 'active' : ''}"
+                   th:href="@{/employee/profile}">
+                    <i class="bi bi-person-vcard"></i>
+                    <span>個人資料維護</span>
+                </a>
+                <a class="hrms-nav-link"
+                   th:if="${empViewMode == 'SELF'}"
+                   sec:authorize="hasAnyAuthority('EMPLOYEE_READ','EMPLOYEE_MANAGE')"
+                   th:title="${empDirectoryTitle ?: '個人任職查詢'}"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/employee/employees') ? 'active' : ''}"
+                   th:href="@{/employee/employees}">
+                    <i class="bi bi-card-list"></i>
+                    <span th:text="${empDirectoryTitle ?: '個人任職查詢'}">個人任職查詢</span>
+                </a>
+                <a class="hrms-nav-link"
+                   title="離職申請與查詢"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/employee/resignations') ? 'active' : ''}"
+                   th:href="@{/employee/resignations}">
+                    <i class="bi bi-door-open"></i>
+                    <span>離職申請與查詢</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="hrms-nav-group" data-group-key="hr-org"
+             th:if="${#authorization.expression('hasAnyAuthority(''DEPT_READ'',''DEPT_MANAGE'',''POSITION_READ'',''POSITION_MANAGE'',''EMPLOYEE_MANAGE'',''RESIGNATION_REVIEW'',''RESIGNATION_EXECUTE'')') or (empViewMode != 'SELF' and #authorization.expression('hasAuthority(''EMPLOYEE_READ'')'))}">
+            <button type="button" class="hrms-nav-group-toggle">
+                <span th:text="${empViewMode == 'TEAM' and !#authorization.expression('hasAnyAuthority(''DEPT_MANAGE'',''POSITION_MANAGE'',''EMPLOYEE_MANAGE'')') ? '團隊與組織' : '人事與組織'}">人事與組織</span>
+                <i class="bi bi-chevron-down group-arrow"></i>
+            </button>
+            <div class="hrms-nav-group-items">
+                <a class="hrms-nav-link"
+                   title="部門管理"
+                   sec:authorize="hasAnyAuthority('DEPT_READ','DEPT_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/employee/departments') ? 'active' : ''}"
+                   th:href="@{/employee/departments}">
+                    <i class="bi bi-diagram-3"></i>
+                    <span th:text="${#authorization.expression('hasAuthority(''DEPT_MANAGE'')') ? '部門管理' : '部門架構查詢'}">部門管理</span>
+                </a>
+                <a class="hrms-nav-link"
+                   title="職位管理"
+                   sec:authorize="hasAnyAuthority('POSITION_READ','POSITION_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/employee/positions') ? 'active' : ''}"
+                   th:href="@{/employee/positions}">
+                    <i class="bi bi-briefcase"></i>
+                    <span th:text="${#authorization.expression('hasAuthority(''POSITION_MANAGE'')') ? '職位管理' : '職位目錄查詢'}">職位管理</span>
+                </a>
+                <a class="hrms-nav-link"
+                   th:if="${empViewMode != 'SELF'}"
+                   th:title="${empDirectoryTitle ?: '員工資料管理'}"
+                   sec:authorize="hasAnyAuthority('EMPLOYEE_READ','EMPLOYEE_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/employee/employees') ? 'active' : ''}"
+                   th:href="@{/employee/employees}">
+                    <i class="bi bi-people"></i>
+                    <span th:text="${empDirectoryTitle ?: '員工資料管理'}">員工資料管理</span>
+                </a>
+                <a class="hrms-nav-link"
+                   title="離職審核管理"
+                   th:if="${currentEmployeeId == null}"
+                   sec:authorize="hasAnyAuthority('RESIGNATION_REVIEW','RESIGNATION_EXECUTE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/employee/resignations') ? 'active' : ''}"
+                   th:href="@{/employee/resignations}">
+                    <i class="bi bi-person-dash"></i>
+                    <span>離職審核管理</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="hrms-nav-group" data-group-key="recruit"
+             sec:authorize="hasAnyAuthority('RECRUIT_READ','RECRUIT_MANAGE')">
+            <button type="button" class="hrms-nav-group-toggle">
+                <span>招募與任用</span>
+                <i class="bi bi-chevron-down group-arrow"></i>
+            </button>
+            <div class="hrms-nav-group-items">
+                <a class="hrms-nav-link"
+                   th:title="${#authorization.expression('hasAuthority(''RECRUIT_MANAGE'')') ? '招募與報到管理' : '職缺與招募查詢'}"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/recruitment') ? 'active' : ''}"
+                   th:href="@{/recruitment}">
+                    <i class="bi bi-megaphone"></i>
+                    <span th:text="${#authorization.expression('hasAuthority(''RECRUIT_MANAGE'')') ? '招募與報到管理' : '職缺與招募查詢'}">招募與報到管理</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="hrms-nav-group" data-group-key="attendance"
+             sec:authorize="hasAnyAuthority('ATTENDANCE_READ','ATTENDANCE_MANAGE','LEAVE_APPLY','LEAVE_APPROVE')">
+            <button type="button" class="hrms-nav-group-toggle">
+                <span>出勤與差假</span>
+                <i class="bi bi-chevron-down group-arrow"></i>
+            </button>
+            <div class="hrms-nav-group-items">
+                <a class="hrms-nav-link"
+                   sec:authorize="hasAnyAuthority('ATTENDANCE_READ','LEAVE_APPLY')"
+                   title="出勤打卡與請假"
+                   th:classappend="${currentUri != null and (currentUri == '/attendance' or currentUri.startsWith('/attendance/records') or currentUri.startsWith('/attendance/leaves')) ? 'active' : ''}"
+                   th:href="@{/attendance}">
+                    <i class="bi bi-clock-history"></i>
+                    <span>出勤打卡與請假</span>
+                </a>
+                <a class="hrms-nav-link"
+                   sec:authorize="hasAuthority('LEAVE_APPROVE')"
+                   title="假單與加班簽核"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/attendance/approvals') ? 'active' : ''}"
+                   th:href="@{/attendance/approvals}">
+                    <i class="bi bi-clipboard2-check"></i>
+                    <span>假單與加班簽核</span>
+                </a>
+                <a class="hrms-nav-link"
+                   sec:authorize="hasAuthority('ATTENDANCE_MANAGE')"
+                   title="考勤排班與月結"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/attendance/manage') ? 'active' : ''}"
+                   th:href="@{/attendance/manage}">
+                    <i class="bi bi-calendar2-range"></i>
+                    <span>考勤排班與月結</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="hrms-nav-group" data-group-key="payroll"
+             sec:authorize="hasAnyAuthority('SALARY_READ','SALARY_MANAGE')">
+            <button type="button" class="hrms-nav-group-toggle">
+                <span>薪資與保險</span>
+                <i class="bi bi-chevron-down group-arrow"></i>
+            </button>
+            <div class="hrms-nav-group-items">
+                <a class="hrms-nav-link"
+                   sec:authorize="hasAuthority('SALARY_MANAGE')"
+                   title="薪資結算與管理"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/payroll') ? 'active' : ''}"
+                   th:href="@{/payroll}">
+                    <i class="bi bi-cash-coin"></i>
+                    <span>薪資結算與管理</span>
+                </a>
+                <a class="hrms-nav-link"
+                   th:if="${!#authorization.expression('hasAuthority(''SALARY_MANAGE'')')}"
+                   sec:authorize="hasAuthority('SALARY_READ')"
+                   th:title="${empViewMode == 'HR' ? '薪資清冊查詢' : '個人薪資單'}"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/payroll') ? 'active' : ''}"
+                   th:href="@{/payroll}">
+                    <i class="bi bi-receipt"></i>
+                    <span th:text="${empViewMode == 'HR' ? '薪資清冊查詢' : '個人薪資單'}">個人薪資單</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="hrms-nav-group" data-group-key="delegated-admin"
+             sec:authorize="hasAnyAuthority('USER_READ','USER_MANAGE','ROLE_READ','ROLE_MANAGE')">
+            <button type="button" class="hrms-nav-group-toggle">
+                <span>帳號與授權</span>
+                <i class="bi bi-chevron-down group-arrow"></i>
+            </button>
+            <div class="hrms-nav-group-items">
+                <a class="hrms-nav-link"
+                   title="帳號與個人權限"
+                   sec:authorize="hasAnyAuthority('USER_READ','USER_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/admin/users') ? 'active' : ''}"
+                   th:href="@{/admin/users}">
+                    <i class="bi bi-shield-lock"></i>
+                    <span>帳號與個人權限</span>
+                </a>
+                <a class="hrms-nav-link"
+                   title="角色權限設定"
+                   sec:authorize="hasAnyAuthority('ROLE_READ','ROLE_MANAGE')"
+                   th:classappend="${currentUri != null and currentUri.startsWith('/admin/roles') ? 'active' : ''}"
+                   th:href="@{/admin/roles}">
+                    <i class="bi bi-sliders"></i>
+                    <span>角色權限設定</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="hrms-sidebar-footer" sec:authorize="isAuthenticated()">
+        <form th:action="@{/logout}" method="post" class="m-0">
+            <button type="submit" class="btn btn-secondary btn-sm sidebar-logout-btn" title="登出系統">
+                <svg class="nav-ico" viewBox="0 0 24 24" width="16" height="16" fill="none"
+                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                    <polyline points="16 17 21 12 16 7"></polyline>
+                    <line x1="21" y1="12" x2="9" y2="12"></line>
+                </svg>
+                <span class="nav-label">登出</span>
+            </button>
+        </form>
+    </div>
+</aside>
+</body>
+</html>

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{common/layout :: layout(${#authorization.expression('hasAuthority(''POSITION_MANAGE'')') ? '職位管理' : '職位目錄查詢'}, ~{::section})}">
+<body>
+<section>
+    <div class="hrms-card">
+        <div class="hrms-card-header">
+            <div>
+                <i class="bi bi-briefcase text-theme-primary me-2"></i>職位清單
+            </div>
+            <button sec:authorize="hasAuthority('POSITION_MANAGE')"
+                    type="button" class="btn btn-primary btn-sm"
+                    data-action="create" onclick="openCreateModal()">
+                <i class="bi bi-plus-lg me-1"></i>新增職位
+            </button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hrms">
+                <thead>
+                <tr>
+                    <th>職位代碼</th>
+                    <th>職位名稱</th>
+                    <th>職責說明</th>
+                    <th>在職人數</th>
+                    <th>狀態</th>
+                    <th class="text-end" sec:authorize="hasAuthority('POSITION_MANAGE')">操作</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="p : ${positions}">
+                    <td class="fw-semibold font-monospace" th:text="${p.positionCode}">SR_ENG</td>
+                    <td class="fw-semibold" th:text="${p.positionName}">資深工程師</td>
+                    <td class="text-muted small" th:text="${p.description ?: '-'}">-</td>
+                    <td>
+                        <span class="badge badge-soft-neutral" th:text="${p.activeEmployeeCount + ' 人'}">0 人</span>
+                    </td>
+                    <td>
+                        <span th:if="${p.isActive}" class="badge badge-soft-success">啟用中</span>
+                        <span th:unless="${p.isActive}" class="badge badge-soft-danger">已停用</span>
+                    </td>
+                    <td class="text-end" sec:authorize="hasAuthority('POSITION_MANAGE')">
+                        <button type="button" class="btn btn-sm btn-outline-secondary me-1"
+                                data-action="edit"
+                                th:data-id="${p.positionId}"
+                                th:data-code="${p.positionCode}"
+                                th:data-name="${p.positionName}"
+                                th:data-desc="${p.description ?: ''}"
+                                onclick="openEditModal(this)">
+                            編輯
+                        </button>
+                        <button th:if="${p.isActive}" type="button" class="btn btn-sm btn-outline-danger"
+                                data-action="deactivatePosition"
+                                th:data-id="${p.positionId}"
+                                th:data-name="${p.positionName}"
+                                onclick="togglePosStatus(this.dataset.id, false, this.dataset.name)">
+                            停用職位
+                        </button>
+                        <button th:unless="${p.isActive}" type="button" class="btn btn-sm btn-outline-success"
+                                data-action="activatePosition"
+                                th:data-id="${p.positionId}"
+                                th:data-name="${p.positionName}"
+                                onclick="togglePosStatus(this.dataset.id, true, this.dataset.name)">
+                            啟用職位
+                        </button>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(positions)}">
+                    <td th:attr="colspan=${#authorization.expression('hasAuthority(''POSITION_MANAGE'')') ? 6 : 5}"
+                        class="text-center text-muted py-4">目前尚無職位資料</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div sec:authorize="hasAuthority('POSITION_MANAGE')" class="modal fade" id="posModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="posForm" class="modal-content needs-validation" novalidate>
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="posModalTitle">新增職位</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="posId">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">職位代碼 <span class="text-danger">*</span></label>
+                        <input type="text" id="posCode" class="form-control" maxlength="30" required placeholder="例如：TECH_LEAD">
+                        <div class="invalid-feedback">請輸入職位代碼</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">職位名稱 <span class="text-danger">*</span></label>
+                        <input type="text" id="posName" class="form-control" maxlength="100" required placeholder="例如：技術主任">
+                        <div class="invalid-feedback">請輸入職位名稱</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">職責說明</label>
+                        <textarea id="posDesc" class="form-control" rows="3" maxlength="500"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-action="cancel" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" id="posSubmitBtn" class="btn btn-primary" data-action="save">儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script sec:authorize="hasAuthority('POSITION_MANAGE')">
+        const posModal = new bootstrap.Modal(document.getElementById('posModal'));
+
+        function openCreateModal() {
+            document.getElementById('posForm').reset();
+            document.getElementById('posForm').classList.remove('was-validated');
+            document.getElementById('posId').value = '';
+            document.getElementById('posModalTitle').textContent = '新增職位';
+            document.getElementById('posSubmitBtn').textContent = '儲存';
+            posModal.show();
+        }
+        const openCreatePosModal = openCreateModal;
+
+        function openEditModal(btn) {
+            document.getElementById('posForm').classList.remove('was-validated');
+            document.getElementById('posId').value = btn.dataset.id;
+            document.getElementById('posCode').value = btn.dataset.code;
+            document.getElementById('posName').value = btn.dataset.name;
+            document.getElementById('posDesc').value = btn.dataset.desc;
+            document.getElementById('posModalTitle').textContent = '編輯職位資料';
+            document.getElementById('posSubmitBtn').textContent = '儲存變更';
+            posModal.show();
+        }
+        const openEditPosModal = openEditModal;
+
+        document.getElementById('posForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!e.target.checkValidity()) return;
+
+            const id = document.getElementById('posId').value;
+            const payload = {
+                positionCode: document.getElementById('posCode').value.trim(),
+                positionName: document.getElementById('posName').value.trim(),
+                description: document.getElementById('posDesc').value.trim()
+            };
+            try {
+                const res = await HrmsCommon.apiFetch(
+                    id ? `/api/employee/positions/${id}` : '/api/employee/positions',
+                    { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) }
+                );
+                HrmsCommon.showToast(res.message);
+                setTimeout(() => window.location.reload(), 500);
+            } catch (err) {
+                HrmsCommon.showToast(err.message, 'danger');
+            }
+        });
+
+        async function togglePosStatus(id, active, name = '') {
+            const actionVerb = active ? '啟用職位' : '停用職位';
+            const label = name ? `「${name}」` : '';
+            if (!confirm(`確認${actionVerb}${label}嗎？`)) return;
+            try {
+                const res = await HrmsCommon.apiFetch(`/api/employee/positions/${id}/status?active=${active}`, {
+                    method: 'PATCH'
+                });
+                HrmsCommon.showToast(res.message);
+                setTimeout(() => window.location.reload(), 500);
+            } catch (err) {
+                HrmsCommon.showToast(err.message, 'danger');
+            }
+        }
+    </script>
+</section>
+</body>
+</html>

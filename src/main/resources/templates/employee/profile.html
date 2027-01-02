@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"
+      xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{common/layout :: layout('個人資料維護', ~{::section})}">
+<body>
+<section>
+    <div th:if="${profile == null}" class="alert alert-info border-0 shadow-sm d-flex align-items-center justify-content-between">
+        <div>
+            <i class="bi bi-info-circle me-2"></i>系統管理員帳號未關聯員工資料，仍可設定個人頭像。
+        </div>
+        <button type="button" class="btn btn-sm btn-primary"
+                th:data-avatar="${currentAvatarUrl ?: ''}"
+                onclick="HrmsCommon.openAvatarEditor({ currentUrl: this.dataset.avatar || null, fallbackChar: '管', title: '編輯管理員頭像' })">
+            <i class="bi bi-camera me-1"></i>編輯頭像
+        </button>
+    </div>
+
+    <div th:if="${profile != null}" class="row g-4">
+        <div class="col-lg-5">
+            <div class="hrms-card h-100">
+                <div class="hrms-card-header">
+                    <span><i class="bi bi-person-badge text-theme-primary me-2"></i>任職基本資料</span>
+                </div>
+                <div class="hrms-card-body">
+                    <div class="d-flex align-items-center gap-3 pb-3 mb-3 border-bottom">
+                        <div class="emp-avatar emp-avatar-xl">
+                            <img th:if="${profile.avatarUrl != null}" th:src="${profile.avatarUrl}" alt="avatar">
+                            <span th:if="${profile.avatarUrl == null}"
+                                  th:text="${!#strings.isEmpty(profile.fullName) ? #strings.substring(profile.fullName, 0, 1) : '員'}">王</span>
+                        </div>
+                        <div>
+                            <div class="h5 fw-bold mb-1" th:text="${profile.fullName}">王小明</div>
+                            <div class="text-muted small mb-2" th:text="${profile.departmentName + ' · ' + profile.positionName}">資訊部</div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-primary"
+                                        th:data-avatar="${profile.avatarUrl ?: ''}"
+                                        th:data-char="${!#strings.isEmpty(profile.fullName) ? #strings.substring(profile.fullName, 0, 1) : '員'}"
+                                        onclick="HrmsCommon.openAvatarEditor({ currentUrl: this.dataset.avatar || null, fallbackChar: this.dataset.char, title: '編輯個人頭像' })">
+                                    <i class="bi bi-camera me-1"></i>更換個人頭像
+                                </button>
+                                <button type="button" class="btn btn-sm btn-light border"
+                                        onclick="HrmsCommon.openChangePasswordModal()">
+                                    <i class="bi bi-key me-1"></i>變更登入密碼
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <dl class="row mb-0 gy-2 small">
+                        <dt class="col-5 text-muted">員工編號</dt>
+                        <dd class="col-7 fw-semibold font-monospace" th:text="${profile.employeeNo}">EMP0001</dd>
+
+                        <dt class="col-5 text-muted">性別</dt>
+                        <dd class="col-7" th:text="${profile.genderLabel}">男</dd>
+
+                        <dt class="col-5 text-muted">電子郵件</dt>
+                        <dd class="col-7" th:text="${profile.email}">mail</dd>
+
+                        <dt class="col-5 text-muted">直屬主管</dt>
+                        <dd class="col-7" th:text="${profile.managerName ?: '無'}">陳建宏</dd>
+
+                        <dt class="col-5 text-muted">到職日期</dt>
+                        <dd class="col-7" th:text="${profile.hireDate}">2025-01-01</dd>
+
+                        <dt class="col-5 text-muted">目前狀態</dt>
+                        <dd class="col-7">
+                            <span class="badge"
+                                  th:classappend="${profile.employmentStatusBadge}"
+                                  th:text="${profile.employmentStatusLabel}">正職</span>
+                        </dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="hrms-card">
+                <div class="hrms-card-header">
+                    <span><i class="bi bi-pencil-square text-theme-primary me-2"></i>聯絡電話與緊急聯絡人</span>
+                </div>
+                <div class="hrms-card-body">
+                    <form id="selfProfileForm" class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">個人聯絡電話</label>
+                            <input type="text" id="selfPhone" class="form-control" maxlength="30"
+                                   th:value="${profile.phone}" placeholder="09xx-xxx-xxx">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">緊急聯絡人姓名</label>
+                            <input type="text" id="selfEmgName" class="form-control" maxlength="100"
+                                   th:value="${profile.emergencyContactName}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">緊急聯絡人關係</label>
+                            <input type="text" id="selfEmgRel" class="form-control" maxlength="30"
+                                   th:value="${profile.emergencyContactRelation}" placeholder="例如：配偶、父母">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">緊急聯絡人電話</label>
+                            <input type="text" id="selfEmgPhone" class="form-control" maxlength="30"
+                                   th:value="${profile.emergencyContactPhone}">
+                        </div>
+                        <div class="col-12 d-flex justify-content-between align-items-center pt-2">
+                            <small class="text-muted">部門、職位或電子郵件變更請洽人力資源部。</small>
+                            <button type="submit" class="btn btn-primary px-4">儲存變更</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="hrms-card">
+                <div class="hrms-card-header">
+                    <span><i class="bi bi-clock-history text-theme-primary me-2"></i>個人職務異動紀錄</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hrms">
+                        <thead>
+                        <tr>
+                            <th>生效日期</th>
+                            <th>異動類別</th>
+                            <th>部門</th>
+                            <th>職位</th>
+                            <th>直屬主管</th>
+                            <th>說明</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="h : ${histories}">
+                            <td th:text="${h.effectiveDate}">2025-01-01</td>
+                            <td>
+                                <span th:switch="${h.changeType}" class="badge badge-soft-neutral">
+                                    <span th:case="'HIRE'">新進到職</span>
+                                    <span th:case="'TRANSFER'">職務調動</span>
+                                    <span th:case="'PROMOTION'">職務晉升</span>
+                                    <span th:case="'MANAGER_CHANGE'">主管調整</span>
+                                    <span th:case="'TERMINATION'">離退生效</span>
+                                    <span th:case="*" th:text="${h.changeType}">異動</span>
+                                </span>
+                            </td>
+                            <td th:text="${h.newDepartmentName ?: h.oldDepartmentName ?: '-'}">-</td>
+                            <td th:text="${h.newPositionName ?: h.oldPositionName ?: '-'}">-</td>
+                            <td th:text="${h.newManagerName ?: h.oldManagerName ?: '-'}">-</td>
+                            <td class="text-muted small" th:text="${h.reason ?: '-'}">-</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script th:if="${profile != null}">
+        document.getElementById('selfProfileForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                phone: document.getElementById('selfPhone').value.trim(),
+                emergencyContactName: document.getElementById('selfEmgName').value.trim(),
+                emergencyContactRelation: document.getElementById('selfEmgRel').value.trim(),
+                emergencyContactPhone: document.getElementById('selfEmgPhone').value.trim()
+            };
+            try {
+                const res = await HrmsCommon.apiFetch('/api/employee/profile', {
+                    method: 'PUT',
+                    body: JSON.stringify(payload)
+                });
+                HrmsCommon.showToast(res.message);
+            } catch (err) {
+                HrmsCommon.showToast(err.message, 'danger');
+            }
+        });
+    </script>
+</section>
+</body>
+</html>

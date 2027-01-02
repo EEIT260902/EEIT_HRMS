@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://thymeleaf.org"
+      th:replace="~{common/layout :: layout('我的薪資單', ~{::#payrollContent})}">
+<body>
+<div id="payrollContent">
+    <div th:replace="~{payroll/_nav :: tabs('my-pay')}"></div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <div class="small text-muted fw-semibold">員工自助 / C-09 · C-10</div>
+            <h3 class="fw-bold mb-1">我的薪資單</h3>
+            <p class="text-muted small mb-0">限見本人已正式發布之薪資單，並檢視應發項、代扣項與實發淨額明細。</p>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-danger" onclick="testForbiddenAccess('SYS_ADMIN', null)">測試管理員存取 (403)</button>
+            <button type="button" class="btn btn-sm btn-outline-danger" onclick="testForbiddenAccess('EMPLOYEE', 999)">測試查他人 ID (403)</button>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+            <div class="row g-2 mb-3">
+                <div class="col-md-4"><input type="text" class="form-control form-control-sm" id="searchMonthInput" placeholder="搜尋薪資週期編號..." oninput="filterMyPayslips()"></div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>薪資週期</th><th>版本號</th><th>應發合計</th><th>代扣合計</th><th>實發淨額</th><th>發布時間</th><th class="text-end">操作</th></tr>
+                    </thead>
+                    <tbody id="myPayslipTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="myDetailCard" class="card border-0 shadow-sm" hidden>
+        <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <div class="small text-primary fw-bold">PAYSLIP SNAPSHOT</div>
+                    <h5 class="fw-bold mb-0" id="myDetailHeading">電子薪資單明細</h5>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()">列印薪資單</button>
+            </div>
+            <div class="row g-2 text-center mb-3">
+                <div class="col-4"><div class="p-2 bg-light rounded"><small class="text-muted d-block">應發合計 (Gross Pay)</small><strong class="text-success" id="myGross">NT$ 0</strong></div></div>
+                <div class="col-4"><div class="p-2 bg-light rounded"><small class="text-muted d-block">代扣合計 (Deductions)</small><strong class="text-danger" id="myDeduction">NT$ 0</strong></div></div>
+                <div class="col-4"><div class="p-2 bg-light rounded"><small class="text-muted d-block">實發淨額 (Net Pay)</small><strong class="text-primary fs-5" id="myNet">NT$ 0</strong></div></div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light"><tr><th>項目代碼</th><th>薪資項目（快照）</th><th>項目類別</th><th>金額</th><th>計算說明</th></tr></thead>
+                    <tbody id="myDetailItemsBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script th:src="@{/js/api/my-pay.js}"></script>
+</div>
+</body>
+</html>

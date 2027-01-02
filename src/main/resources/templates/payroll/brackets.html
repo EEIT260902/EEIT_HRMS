@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://thymeleaf.org"
+      th:replace="~{common/layout :: layout('勞健保投保級距', ~{::#payrollContent})}">
+<body>
+<div id="payrollContent">
+    <div th:replace="~{payroll/_nav :: tabs('brackets')}"></div>
+
+    <!-- 視圖 1：列表與試算 -->
+    <div id="listView">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+                <div class="small text-muted fw-semibold">薪資與薪酬 / C-04</div>
+                <h3 class="fw-bold mb-1">勞健保投保級距</h3>
+                <p class="text-muted small mb-0">維護級距區間，供試算與核薪自動對應保費。</p>
+            </div>
+            <button type="button" class="btn btn-primary" onclick="showFormView()">＋ 新增級距</button>
+        </div>
+
+        <!-- 級距試算卡片 -->
+        <div class="card border-0 shadow-sm mb-3 bg-light">
+            <div class="card-body">
+                <div class="small text-primary fw-bold mb-1">INSURANCE CALC ENGINE</div>
+                <h5 class="fw-bold mb-3">依月薪自動查級距算保費</h5>
+                <div class="row g-2 align-items-center mb-3">
+                    <div class="col-md-4">
+                        <div class="input-group">
+                            <span class="input-group-text">NT$</span>
+                            <input type="number" class="form-control" id="testSalaryInput" value="58400" placeholder="輸入月薪">
+                            <button type="button" class="btn btn-primary" onclick="testBracketCalc()">試算級距與保費</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="calcResultBanner" class="row g-2 small" hidden>
+                    <div class="col-md-4"><div class="p-2 bg-white rounded border"><span class="text-muted d-block">勞保級距 / 自付 / 雇主</span><strong id="calcLaborText">—</strong></div></div>
+                    <div class="col-md-4"><div class="p-2 bg-white rounded border"><span class="text-muted d-block">健保級距 / 自付 / 雇主</span><strong id="calcHealthText">—</strong></div></div>
+                    <div class="col-md-4"><div class="p-2 bg-white rounded border"><span class="text-muted d-block">員工自付合計 / 雇主負擔合計</span><strong class="text-primary" id="calcTotalText">—</strong></div></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="row g-2 align-items-end mb-3">
+                    <div class="col-md-4">
+                        <input type="text" class="form-control form-control-sm" id="searchInput" placeholder="搜尋保險別..." oninput="filterTable()">
+                    </div>
+                    <div class="col-md-3">
+                        <select class="form-select form-select-sm" id="typeFilter" onchange="filterTable()">
+                            <option value="ALL">全部保險別</option>
+                            <option value="LABOR">LABOR（勞保）</option>
+                            <option value="HEALTH">HEALTH（健保）</option>
+                            <option value="PENSION">PENSION（勞退）</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary w-100" onclick="resetFilters()">清除條件</button>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr><th>保險別</th><th>起薪</th><th>訖薪</th><th>投保額</th><th>生效日</th><th class="text-end">操作</th></tr>
+                        </thead>
+                        <tbody id="bracketTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="mt-3 pt-2 border-top small text-muted" id="recordCount">共 0 筆 · 第 1/1 頁</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 視圖 2：明細 -->
+    <div id="detailView" hidden>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3 class="fw-bold mb-0" id="detailPageTitle">保險級距明細</h3>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="showListView()">← 回到清單</button>
+                <button type="button" class="btn btn-sm btn-primary" onclick="editFromDetail()">編輯</button>
+            </div>
+        </div>
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="row g-3 small">
+                    <div class="col-md-4"><span class="text-muted d-block">保險別</span><strong id="detailType">—</strong></div>
+                    <div class="col-md-4"><span class="text-muted d-block">起薪</span><strong id="detailWageFrom">—</strong></div>
+                    <div class="col-md-4"><span class="text-muted d-block">訖薪</span><strong id="detailWageTo">—</strong></div>
+                    <div class="col-md-4"><span class="text-muted d-block">投保額</span><strong class="text-primary" id="detailInsured">—</strong></div>
+                    <div class="col-md-4"><span class="text-muted d-block">生效日</span><strong id="detailFrom">—</strong></div>
+                    <div class="col-md-4"><span class="text-muted d-block">結束日</span><strong id="detailTo">—</strong></div>
+                </div>
+                <div class="text-muted small mt-3 pt-2 border-top" id="detailMeta"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 視圖 3：新增／編輯表單 -->
+    <div id="formView" hidden>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3 class="fw-bold mb-0" id="formPageTitle">新增保險級距</h3>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="showListView()">取消返回</button>
+        </div>
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <form onsubmit="saveBracket(event)">
+                    <input type="hidden" id="bracketId">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">保險別 *</label>
+                            <select class="form-select" id="insuranceType">
+                                <option value="LABOR">LABOR（勞保）</option>
+                                <option value="HEALTH">HEALTH（健保）</option>
+                                <option value="PENSION">PENSION（勞退）</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">投保額 *</label>
+                            <input type="number" step="0.01" class="form-control" id="insuredAmount" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">起薪 *</label>
+                            <input type="number" step="0.01" class="form-control" id="wageFrom" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">訖薪 *</label>
+                            <input type="number" step="0.01" class="form-control" id="wageTo" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">生效日 *</label>
+                            <input type="date" class="form-control" id="effectiveFrom" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">結束日</label>
+                            <input type="date" class="form-control" id="effectiveTo">
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between mt-4 pt-3 border-top">
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary px-4">儲存</button>
+                            <button type="button" class="btn btn-light border" onclick="showListView()">取消</button>
+                        </div>
+                        <button type="button" id="btnDeleteInForm" class="btn btn-outline-danger" onclick="deleteCurrentBracket()">刪除此級距</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script th:src="@{/js/api/insurance-brackets.js}"></script>
+</div>
+</body>
+</html>

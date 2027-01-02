@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{common/layout :: layout('帳號與個人權限管理', ~{::section})}">
+<body>
+<section>
+    <div class="hrms-card">
+        <div class="hrms-card-header">
+            <div>
+                <i class="bi bi-shield-lock text-theme-primary me-2"></i>系統帳號清單
+            </div>
+            <button sec:authorize="hasAuthority('USER_MANAGE')"
+                    type="button" class="btn btn-primary btn-sm"
+                    data-action="create" onclick="openCreateModal()">
+                <i class="bi bi-person-plus-fill me-1"></i>新增帳號
+            </button>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hrms">
+                <thead>
+                <tr>
+                    <th>帳號名稱</th>
+                    <th>關聯人員</th>
+                    <th>所屬角色</th>
+                    <th>個人客製權限</th>
+                    <th>最後登入時間</th>
+                    <th>狀態</th>
+                    <th class="text-end" sec:authorize="hasAuthority('USER_MANAGE')">操作</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="u : ${accounts}">
+                    <td class="fw-bold" th:text="${u.username}">admin</td>
+                    <td>
+                        <div th:if="${u.employeeId != null}" class="emp-cell">
+                            <span class="emp-avatar" role="button" title="點擊查看頭像"
+                                  th:data-name="${u.employeeName}"
+                                  th:data-avatar="${u.avatarUrl ?: ''}"
+                                  onclick="HrmsCommon.openAvatarViewer({ url: this.dataset.avatar || null, name: this.dataset.name })">
+                                <img th:if="${u.avatarUrl != null}" th:src="${u.avatarUrl}" alt="avatar">
+                                <span th:if="${u.avatarUrl == null}"
+                                      th:text="${!#strings.isEmpty(u.employeeName) ? #strings.substring(u.employeeName, 0, 1) : '員'}">林</span>
+                            </span>
+                            <div>
+                                <div class="fw-semibold" th:text="${u.employeeName}">林雅婷</div>
+                                <small class="text-muted" th:text="${u.employeeNo + ' / ' + (u.departmentName ?: '-')}"></small>
+                            </div>
+                        </div>
+                        <span th:if="${u.employeeId == null}" class="badge badge-soft-neutral">系統管理帳號</span>
+                    </td>
+                    <td>
+                        <span th:each="rn : ${u.roleNames}" class="badge bg-theme-soft me-1" th:text="${rn}">角色</span>
+                    </td>
+                    <td>
+                        <span th:if="${u.customGrantCount > 0}" class="badge badge-soft-warning"
+                              th:text="${'已客製 ' + u.customGrantCount + ' 項'}">已客製 1 項</span>
+                        <span th:if="${u.customGrantCount == 0}" class="text-muted small">依角色預設</span>
+                    </td>
+                    <td class="small text-muted"
+                        th:text="${u.lastLoginAt != null ? #temporals.format(u.lastLoginAt, 'yyyy-MM-dd HH:mm') : '尚未登入'}">-</td>
+                    <td>
+                        <span th:if="${u.isActive and !u.accountLocked}" class="badge badge-soft-success">正常啟用</span>
+                        <span th:if="${u.accountLocked}" class="badge badge-soft-warning">暫時鎖定</span>
+                        <span th:unless="${u.isActive}" class="badge badge-soft-danger">已停用</span>
+                    </td>
+                    <td class="text-end text-nowrap" sec:authorize="hasAuthority('USER_MANAGE')">
+                        <button type="button" class="btn btn-sm btn-outline-primary me-1"
+                                data-action="configurePermissions"
+                                th:data-userid="${u.userId}"
+                                th:data-username="${u.username}"
+                                th:data-isself="${currentUserId == u.userId}"
+                                onclick="openCustomPermModal(this)">
+                            <i class="bi bi-sliders2 me-1"></i>配置權限
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-primary me-1"
+                                data-action="assignRole"
+                                th:data-userid="${u.userId}"
+                                th:data-username="${u.username}"
+                                th:data-roleids="${#strings.listJoin(u.roleIds, ',')}"
+                                onclick="assignRole(this)">
+                            指派角色
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary me-1"
+                                data-action="bindEmployee"
+                                th:data-userid="${u.userId}"
+                                th:data-username="${u.username}"
+                                th:data-empid="${u.employeeId ?: ''}"
+                                th:data-emplabel="${u.employeeId != null ? (u.employeeNo + ' - ' + u.employeeName + ' (' + (u.departmentName ?: '-') + ')') : ''}"
+                                onclick="openBindEmpModal(this)"
+                                th:text="${u.employeeId == null ? '補綁員工' : '關聯員工'}">
+                            關聯員工
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-warning me-1"
+                                data-action="resetPassword"
+                                th:data-userid="${u.userId}"
+                                th:data-username="${u.username}"
+                                onclick="resetPassword(this)">
+                            重設密碼
+                        </button>
+                        <button th:if="${u.accountLocked}" type="button" class="btn btn-sm btn-outline-warning me-1"
+                                data-action="unlockAccount"
+                                th:data-userid="${u.userId}"
+                                th:data-username="${u.username}"
+                                onclick="unlockUser(this.dataset.userid, this.dataset.username)">
+                            解除鎖定
+                        </button>
+                        <button th:if="${u.isActive and currentUserId != u.userId}"
+                                type="button" class="btn btn-sm btn-outline-warning"
+                                data-action="deactivateAccount"
+                                th:data-userid="${u.userId}"
+                                th:data-username="${u.username}"
+                                onclick="deactivateAccount(this.dataset.userid, this.dataset.username)">
+                            停用帳號
+                        </button>
+                        <button th:if="${!u.isActive}"
+                                type="button" class="btn btn-sm btn-outline-success"
+                                data-action="activateAccount"
+                                th:data-userid="${u.userId}"
+                                th:data-username="${u.username}"
+                                onclick="activateAccount(this.dataset.userid, this.dataset.username)">
+                            啟用帳號
+                        </button>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="modal fade" id="createUserModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="createUserForm" class="modal-content needs-validation" novalidate>
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">新增系統帳號</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">帳號名稱 <span class="text-danger">*</span></label>
+                        <input type="text" id="newUsername" class="form-control" minlength="3" maxlength="50" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">初始密碼 <span class="text-danger">*</span></label>
+                        <input type="password" id="newRawPassword" class="form-control" minlength="6" maxlength="100" required value="Password@123">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">關聯在職員工</label>
+                        <select id="newEmployeeId" class="form-select" onchange="onNewAccountEmployeeChanged(this)">
+                            <option value="">不關聯員工</option>
+                            <option th:each="emp : ${unboundEmployees}"
+                                    th:value="${emp.employeeId}"
+                                    th:data-empno="${emp.employeeNo}"
+                                    th:text="${emp.employeeNo + ' - ' + emp.fullName + ' (' + emp.departmentName + ')'}"></option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">所屬角色 <span class="text-danger">*</span></label>
+                        <div class="border rounded-3 p-2 bg-white">
+                            <div class="form-check" th:each="r : ${activeRoles}">
+                                <input class="form-check-input create-role-chk" type="checkbox"
+                                       th:id="${'cr_role_' + r.roleId}" th:value="${r.roleId}">
+                                <label class="form-check-label small" th:for="${'cr_role_' + r.roleId}"
+                                       th:text="${r.roleName + ' (' + r.roleCode + ')'}"></label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-action="cancel" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary" data-action="create">新增帳號</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="editRolesModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="editRolesForm" class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="editRolesTitle">指派角色</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="editRolesUserId">
+                    <input type="hidden" id="editRolesUsername">
+                    <div class="border rounded-3 p-3 bg-white">
+                        <div class="form-check mb-2" th:each="r : ${activeRoles}">
+                            <input class="form-check-input edit-role-chk" type="checkbox"
+                                   th:id="${'ed_role_' + r.roleId}" th:value="${r.roleId}">
+                            <label class="form-check-label" th:for="${'ed_role_' + r.roleId}"
+                                   th:text="${r.roleName + ' (' + r.roleCode + ')'}"></label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-action="cancel" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary" data-action="assignRole">
+                        <i class="bi bi-key-fill me-1"></i>驗證金鑰並儲存
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="customPermModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="customPermModalTitle">個人客製權限設定</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="cpUserId">
+                    <input type="hidden" id="cpUsername">
+
+                    <div class="p-3 rounded-3 mb-3" style="background: var(--hrms-surface-alt);">
+                        <div class="small text-muted mb-1">所屬角色預設權限摘要</div>
+                        <div id="cpInheritedSummary" class="small fw-medium">載入中...</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <div class="fw-bold small mb-2">目前生效中的個人客製權限</div>
+                        <div class="table-responsive border rounded-3 bg-white">
+                            <table class="table table-hrms mb-0">
+                                <thead>
+                                <tr>
+                                    <th>模組 / 功能權限</th>
+                                    <th>資料範圍</th>
+                                    <th>有效期限</th>
+                                    <th>調整事由</th>
+                                    <th class="text-end">操作</th>
+                                </tr>
+                                </thead>
+                                <tbody id="cpActiveGrantsBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="cpSelfNotice" class="alert alert-info border-0 small d-none mb-0">
+                        <i class="bi bi-info-circle me-1"></i>管理員不可調整本人客製權限，請由其他管理員辦理。
+                    </div>
+
+                    <form id="cpAddGrantForm" class="p-3 rounded-3 border bg-white">
+                        <div class="fw-bold small text-theme-primary mb-3">
+                            <i class="bi bi-plus-circle me-1"></i>新增或調整個人客製權限
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">功能權限 <span class="text-danger">*</span></label>
+                                <select id="cpPermissionId" class="form-select form-select-sm" required>
+                                    <option value="">請選擇要授予的權限</option>
+                                    <option th:each="p : ${permissions}"
+                                            th:value="${p.permissionId}"
+                                            th:text="${'[' + p.moduleCode + '] ' + p.permissionName + ' (' + p.permissionCode + ')'}"></option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">資料可視範圍 <span class="text-danger">*</span></label>
+                                <select id="cpDataScope" class="form-select form-select-sm" required>
+                                    <option value="SELF">僅限本人</option>
+                                    <option value="DIRECT_REPORTS">直屬團隊</option>
+                                    <option value="ASSIGNED">指定單位</option>
+                                    <option value="ALL" selected>全公司</option>
+                                </select>
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label small fw-semibold">授權到期時間 <span class="text-danger">*</span></label>
+                                <input type="datetime-local" id="cpValidUntil" class="form-control form-control-sm" required>
+                            </div>
+                            <div class="col-md-7">
+                                <label class="form-label small fw-semibold">快速設定效期</label>
+                                <div class="d-flex gap-2">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setGrantDays(7)">7 天</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setGrantDays(30)">30 天</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setGrantDays(90)">90 天</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setGrantDays(365)">1 年</button>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold">調整事由 <span class="text-danger">*</span></label>
+                                <input type="text" id="cpReason" class="form-control form-control-sm" maxlength="300"
+                                       placeholder="例如：職務代理期間開放跨部門員工查詢權限" required>
+                            </div>
+                            <div class="col-12 text-end">
+                                <button type="submit" class="btn btn-primary btn-sm px-3">
+                                    <i class="bi bi-key-fill me-1"></i>驗證金鑰並套用
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="bindEmployeeModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="bindEmployeeForm" class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="bindEmployeeTitle">關聯在職員工</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="bindEmpUserId">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">選擇要綁定的在職員工</label>
+                        <select id="bindEmployeeSelect" class="form-select">
+                            <option value="">不關聯員工</option>
+                            <option th:each="emp : ${unboundEmployees}"
+                                    th:value="${emp.employeeId}"
+                                    th:text="${emp.employeeNo + ' - ' + emp.fullName + ' (' + emp.departmentName + ')'}"></option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-action="cancel" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary" data-action="save">儲存變更</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="resetPwdModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-sm">
+            <form id="resetPwdForm" class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="resetPwdTitle">重設密碼</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="resetPwdUserId">
+                    <label class="form-label small fw-semibold">新密碼</label>
+                    <input type="password" id="resetNewPassword" class="form-control" minlength="6" required>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary w-100">確認重設密碼</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script th:inline="javascript">
+        const allPermissionsCatalog = /*[[${permissions}]]*/ [];
+        const permNameById = {};
+        allPermissionsCatalog.forEach(p => { permNameById[p.permissionId] = p.permissionName; });
+
+        const SCOPE_LABELS = {
+            SELF: '僅限本人',
+            DIRECT_REPORTS: '直屬團隊',
+            ASSIGNED: '指定單位',
+            ALL: '全公司'
+        };
+
+        const createUserModal = new bootstrap.Modal(document.getElementById('createUserModal'));
+        const editRolesModal = new bootstrap.Modal(document.getElementById('editRolesModal'));
+        const customPermModal = new bootstrap.Modal(document.getElementById('customPermModal'));
+        const bindEmployeeModal = new bootstrap.Modal(document.getElementById('bindEmployeeModal'));
+        const resetPwdModal = new bootstrap.Modal(document.getElementById('resetPwdModal'));
+
+        function setGrantDays(days) {
+            const dt = new Date(Date.now() + days * 86400000);
+            const pad = n => String(n).padStart(2, '0');
+            const formatted = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T23:59`;
+            document.getElementById('cpValidUntil').value = formatted;
+        }
+
+        function onNewAccountEmployeeChanged(sel) {
+            const opt = sel.options[sel.selectedIndex];
+            const empNo = opt ? (opt.dataset.empno || '') : '';
+            const unameInput = document.getElementById('newUsername');
+            if (empNo) {
+                unameInput.value = empNo;
+                unameInput.readOnly = true;
+            } else {
+                unameInput.readOnly = false;
+            }
+        }
+
+        function openCreateModal() {
+            document.getElementById('createUserForm').reset();
+            document.getElementById('newUsername').readOnly = false;
+            document.querySelectorAll('.create-role-chk').forEach(c => c.checked = false);
+            createUserModal.show();
+        }
+        const openCreateUserModal = openCreateModal;
+
+        document.getElementById('createUserForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const uname = document.getElementById('newUsername').value.trim();
+            const uErr = HrmsCommon.validateUsername(uname);
+            if (uErr) {
+                HrmsCommon.showToast(uErr, 'warning');
+                return;
+            }
+            const roleIds = Array.from(document.querySelectorAll('.create-role-chk:checked')).map(c => Number(c.value));
+            if (!roleIds.length) {
+                HrmsCommon.showToast('請至少勾選一項角色', 'warning');
+                return;
+            }
+            const empIdVal = document.getElementById('newEmployeeId').value;
+            try {
+                const res = await HrmsCommon.apiFetch('/api/admin/users', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        username: uname,
+                        rawPassword: document.getElementById('newRawPassword').value,
+                        employeeId: empIdVal ? Number(empIdVal) : null,
+                        roleIds
+                    })
+                });
+                HrmsCommon.showToast(res.message);
+                setTimeout(() => window.location.reload(), 550);
+            } catch (err) {
+                HrmsCommon.showToast(err.message, 'danger');
+            }
+        });
+
+        function assignRole(btn) {
+            const uid = btn.dataset.userid;
+            const uname = btn.dataset.username;
+            const currentIds = (btn.dataset.roleids || '').split(',').filter(Boolean);
+            document.getElementById('editRolesUserId').value = uid;
+            document.getElementById('editRolesUsername').value = uname;
+            document.getElementById('editRolesTitle').textContent = `指派角色 - ${uname}`;
+            document.querySelectorAll('.edit-role-chk').forEach(chk => {
+                chk.checked = currentIds.includes(chk.value);
+            });
+            editRolesModal.show();
+        }
+        const openEditRolesModal = assignRole;
+
+        document.getElementById('editRolesForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const uid = document.getElementById('editRolesUserId').value;
+            const uname = document.getElementById('editRolesUsername').value;
+            const roleIds = Array.from(document.querySelectorAll('.edit-role-chk:checked')).map(c => Number(c.value));
+            if (!roleIds.length) {
+                HrmsCommon.showToast('請至少保留一項角色', 'warning');
+                return;
+            }
+
+            editRolesModal.hide();
+            HrmsCommon.authorizeWithDynamicKey(`變更帳號所屬角色：${uname}`, async (dynamicKey) => {
+                const res = await HrmsCommon.apiFetch(`/api/admin/users/${uid}/roles`, {
+                    method: 'PUT',
+                    headers: { 'X-Dynamic-Auth-Key': dynamicKey },
+                    body: JSON.stringify({ roleIds })
+                });
+                HrmsCommon.showToast(res.message);
+                setTimeout(() => window.location.reload(), 550);
+            });
+        });
+
+        async function openCustomPermModal(btn) {
+            const uid = btn.dataset.userid;
+            const uname = btn.dataset.username;
+            const isSelf = btn.dataset.isself === 'true';
+
+            document.getElementById('cpUserId').value = uid;
+            document.getElementById('cpUsername').value = uname;
+            document.getElementById('cpAddGrantForm').reset();
+            setGrantDays(30);
+
+            document.getElementById('cpSelfNotice').classList.toggle('d-none', !isSelf);
+            document.getElementById('cpAddGrantForm').classList.toggle('d-none', isSelf);
+            document.getElementById('customPermModalTitle').textContent = `個人客製權限設定 - ${uname}`;
+
+            customPermModal.show();
+            await loadUserCustomPermissions(uid, isSelf);
+        }
+
+        async function loadUserCustomPermissions(uid, isSelf) {
+            const summaryEl = document.getElementById('cpInheritedSummary');
+            const tbody = document.getElementById('cpActiveGrantsBody');
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">讀取中...</td></tr>';
+
+            try {
+                const res = await HrmsCommon.apiFetch(`/api/admin/users/${uid}/permissions`);
+                const data = res.data;
+
+                const inheritedEntries = Object.entries(data.roleInheritedScopes || {});
+                if (!inheritedEntries.length) {
+                    summaryEl.textContent = '目前角色無預設功能權限';
+                } else {
+                    summaryEl.innerHTML = inheritedEntries.map(([pid, sc]) =>
+                        `<span class="badge badge-soft-neutral me-1 mb-1">${permNameById[pid] || pid}（${SCOPE_LABELS[sc] || sc}）</span>`
+                    ).join('');
+                }
+
+                const grants = data.customGrants || [];
+                if (!grants.length) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted small">目前尚無額外設定之個人客製權限</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = grants.map(g => `
+                    <tr>
+                        <td>
+                            <div class="fw-semibold small">${g.permissionName}</div>
+                            <small class="text-muted font-monospace">[${g.moduleCode}] ${g.permissionCode}</small>
+                        </td>
+                        <td><span class="badge bg-theme-soft">${SCOPE_LABELS[g.dataScope] || g.dataScope}</span></td>
+                        <td class="small">${(g.validUntil || '').replace('T', ' ').slice(0, 16)}</td>
+                        <td class="small text-muted">${g.reason}</td>
+                        <td class="text-end">
+                            ${isSelf ? '' : `<button type="button" class="btn btn-sm btn-outline-warning"
+                                onclick="revokeCustomGrant(${uid}, ${g.grantId}, '${g.permissionName}')">撤銷授權</button>`}
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center py-3 text-danger small">${err.message}</td></tr>`;
+            }
+        }
+
+        document.getElementById('cpAddGrantForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const uid = document.getElementById('cpUserId').value;
+            const uname = document.getElementById('cpUsername').value;
+            const permId = Number(document.getElementById('cpPermissionId').value);
+            const scope = document.getElementById('cpDataScope').value;
+            const validUntilRaw = document.getElementById('cpValidUntil').value;
+            const reason = document.getElementById('cpReason').value.trim();
+
+            if (!permId || !validUntilRaw || !reason) {
+                HrmsCommon.showToast('請完整填寫權限、到期時間與調整事由', 'warning');
+                return;
+            }
+
+            const validUntil = validUntilRaw.length === 16 ? `${validUntilRaw}:00` : validUntilRaw;
+            const permLabel = permNameById[permId] || '功能權限';
+
+            customPermModal.hide();
+            HrmsCommon.authorizeWithDynamicKey(`授予個人客製權限：${uname} - ${permLabel}`, async (dynamicKey) => {
+                const res = await HrmsCommon.apiFetch(`/api/admin/users/${uid}/grants`, {
+                    method: 'POST',
+                    headers: { 'X-Dynamic-Auth-Key': dynamicKey },
+                    body: JSON.stringify({
+                        permissionId: permId,
+                        dataScope: scope,
+                        validUntil,
+                        reason
+                    })
+                });
+                HrmsCommon.showToast(res.message);
+                setTimeout(() => window.location.reload(), 550);
+            });
+        });
+
+        function revokeCustomGrant(uid, grantId, permName) {
+            const uname = document.getElementById('cpUsername').value;
+            if (!confirm(`確認撤銷帳號「${uname}」的「${permName}」限期客製授權嗎？`)) return;
+            customPermModal.hide();
+            HrmsCommon.authorizeWithDynamicKey(`撤銷個人客製權限：${uname} - ${permName}`, async (dynamicKey) => {
+                const res = await HrmsCommon.apiFetch(`/api/admin/users/${uid}/grants/${grantId}`, {
+                    method: 'DELETE',
+                    headers: { 'X-Dynamic-Auth-Key': dynamicKey }
+                });
+                HrmsCommon.showToast(res.message);
+                setTimeout(() => window.location.reload(), 550);
+            });
+        }
+
+        function openBindEmpModal(btn) {
+            const uid = btn.dataset.userid;
+            const uname = btn.dataset.username;
+            const currentEmpId = btn.dataset.empid || '';
+            const currentEmpLabel = btn.dataset.emplabel || '';
+
+            document.getElementById('bindEmpUserId').value = uid;
+            document.getElementById('bindEmployeeTitle').textContent = `${currentEmpId ? '變更關聯員工' : '補綁在職員工'} - ${uname}`;
+
+            const sel = document.getElementById('bindEmployeeSelect');
+            sel.querySelectorAll('option[data-current-bound="1"]').forEach(opt => opt.remove());
+
+            if (currentEmpId) {
+                const existingOpt = Array.from(sel.options).find(o => o.value === currentEmpId);
+                if (!existingOpt) {
+                    const opt = document.createElement('option');
+                    opt.value = currentEmpId;
+                    opt.textContent = `${currentEmpLabel}（目前綁定）`;
+                    opt.dataset.currentBound = '1';
+                    sel.insertBefore(opt, sel.options[1] || null);
+                }
+            }
+            sel.value = currentEmpId;
+            bindEmployeeModal.show();
+        }
+
+        document.getElementById('bindEmployeeForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const uid = document.getElementById('bindEmpUserId').value;
+            const empVal = document.getElementById('bindEmployeeSelect').value;
+            try {
+                const res = await HrmsCommon.apiFetch(`/api/admin/users/${uid}/employee`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ employeeId: empVal ? Number(empVal) : null })
+                });
+                HrmsCommon.showToast(res.message);
+                bindEmployeeModal.hide();
+                setTimeout(() => window.location.reload(), 550);
+            } catch (err) {
+                HrmsCommon.showToast(err.message, 'danger');
+            }
+        });
+
+        function resetPassword(btn) {
+            document.getElementById('resetPwdUserId').value = btn.dataset.userid;
+            document.getElementById('resetNewPassword').value = '';
+            document.getElementById('resetPwdTitle').textContent = `重設密碼 (${btn.dataset.username})`;
+            resetPwdModal.show();
+        }
+        const openResetPwdModal = resetPassword;
+
+        document.getElementById('resetPwdForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const uid = document.getElementById('resetPwdUserId').value;
+            try {
+                const res = await HrmsCommon.apiFetch(`/api/admin/users/${uid}/reset-password`, {
+                    method: 'POST',
+                    body: JSON.stringify({ newPassword: document.getElementById('resetNewPassword').value })
+                });
+                HrmsCommon.showToast(res.message);
+                resetPwdModal.hide();
+                setTimeout(() => window.location.reload(), 550);
+            } catch (err) {
+                HrmsCommon.showToast(err.message, 'danger');
+            }
+        });
+
+        async function deactivateAccount(uid, uname = '') {
+            const label = uname ? `「${uname}」` : '此帳號';
+            if (!confirm(`確認停用帳號${label}嗎？停用後將立即登出並凍結登入權限。`)) return;
+            await updateAccountActiveStatus(uid, false);
+        }
+
+        async function activateAccount(uid, uname = '') {
+            const label = uname ? `「${uname}」` : '此帳號';
+            if (!confirm(`確認啟用帳號${label}並恢復登入權限嗎？`)) return;
+            await updateAccountActiveStatus(uid, true);
+        }
+
+        async function updateAccountActiveStatus(uid, active) {
+            try {
+                const res = await HrmsCommon.apiFetch(`/api/admin/users/${uid}/status?active=${active}`, { method: 'PATCH' });
+                HrmsCommon.showToast(res.message);
+                setTimeout(() => window.location.reload(), 550);
+            } catch (err) {
+                HrmsCommon.showToast(err.message, 'danger');
+            }
+        }
+        const toggleUserActive = updateAccountActiveStatus;
+
+        async function unlockUser(uid, uname = '') {
+            const label = uname ? `「${uname}」` : '此帳號';
+            if (!confirm(`確認解除帳號${label}的登入鎖定狀態嗎？`)) return;
+            try {
+                const res = await HrmsCommon.apiFetch(`/api/admin/users/${uid}/unlock`, { method: 'POST' });
+                HrmsCommon.showToast(res.message);
+                setTimeout(() => window.location.reload(), 500);
+            } catch (err) {
+                HrmsCommon.showToast(err.message, 'danger');
+            }
+        }
+    </script>
+</section>
+</body>
+</html>

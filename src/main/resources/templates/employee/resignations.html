@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{common/layout :: layout('離職申請與審核', ~{::section})}">
+<body>
+<section>
+    <div class="hrms-card">
+        <div class="hrms-card-header">
+            <span><i class="bi bi-door-open text-theme-primary me-2"></i>離職申請清單</span>
+            <button th:if="${currentEmployeeId != null}" type="button" class="btn btn-primary btn-sm"
+                    onclick="openSubmitResignModal()">
+                <i class="bi bi-send me-1"></i>提出離職申請
+            </button>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hrms">
+                <thead>
+                <tr>
+                    <th>申請單號</th>
+                    <th>申請人</th>
+                    <th>部門 / 職位</th>
+                    <th>離職類別</th>
+                    <th>預計最後在職日</th>
+                    <th>申請事由與交接說明</th>
+                    <th>審核進度</th>
+                    <th class="text-end">操作</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${resignations}">
+                    <td class="fw-semibold font-monospace" th:text="${'#' + r.requestId}">#1</td>
+                    <td>
+                        <div class="emp-cell">
+                            <span class="emp-avatar" role="button" title="點擊查看頭像"
+                                  th:data-name="${r.employeeName}"
+                                  th:data-avatar="${r.avatarUrl ?: ''}"
+                                  onclick="HrmsCommon.openAvatarViewer({ url: this.dataset.avatar || null, name: this.dataset.name })">
+                                <img th:if="${r.avatarUrl != null}" th:src="${r.avatarUrl}" alt="avatar">
+                                <span th:if="${r.avatarUrl == null}"
+                                      th:text="${!#strings.isEmpty(r.employeeName) ? #strings.substring(r.employeeName, 0, 1) : '員'}">王</span>
+                            </span>
+                            <div>
+                                <div class="fw-bold" th:text="${r.employeeName}">王小明</div>
+                                <small class="text-muted font-monospace" th:text="${r.employeeNo}">EMP0003</small>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <div th:text="${r.departmentName}">資訊部</div>
+                        <small class="text-muted" th:text="${r.positionName}">工程師</small>
+                    </td>
+                    <td>
+                        <span th:switch="${r.resignationType}">
+                            <span th:case="'VOLUNTARY'">自請離職</span>
+                            <span th:case="'RETIREMENT'">退休申請</span>
+                            <span th:case="'CONTRACT_END'">聘期屆滿</span>
+                            <span th:case="*" th:text="${r.resignationType}">離職</span>
+                        </span>
+                    </td>
+                    <td class="fw-medium" th:text="${r.expectedLastDay}">2026-12-31</td>
+                    <td class="small">
+                        <div th:text="${r.reason}">個人生涯規劃</div>
+                        <div th:if="${r.handoverNotes != null}" class="text-muted" th:text="${'交接事項：' + r.handoverNotes}"></div>
+                        <div th:if="${r.reviewComment != null}" class="text-theme-primary" th:text="${'主管意見：' + r.reviewComment}"></div>
+                    </td>
+                    <td>
+                        <span th:if="${r.status == 'PENDING'}" class="badge badge-soft-warning">待主管簽核</span>
+                        <span th:if="${r.status == 'APPROVED'}" class="badge bg-theme-soft">已核准・待辦理離職</span>
+                        <span th:if="${r.status == 'COMPLETED'}" class="badge badge-soft-success">已辦理離職</span>
+                        <span th:if="${r.status == 'REJECTED'}" class="badge badge-soft-danger">已駁回</span>
+                        <span th:if="${r.status == 'CANCELLED'}" class="badge badge-soft-neutral">已撤回</span>
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <button th:if="${r.status == 'PENDING' and currentEmployeeId != null and currentEmployeeId == r.employeeId}"
+                                type="button" class="btn btn-sm btn-outline-warning me-1"
+                                data-action="withdrawRequest"
+                                th:onclick="|withdrawRequest(${r.requestId})|">
+                            撤回申請
+                        </button>
+                        <th:block sec:authorize="hasAuthority('RESIGNATION_REVIEW')"
+                                  th:if="${r.status == 'PENDING' and (currentEmployeeId == null or currentEmployeeId != r.employeeId)}">
+                            <button type="button" class="btn btn-sm btn-success me-1"
+                                    data-action="approveRequest"
+                                    th:data-id="${r.requestId}"
+                                    th:data-name="${r.employeeName}"
+                                    onclick="approveRequest(this)">
+                                核准
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger me-1"
+                                    data-action="rejectRequest"
+                                    th:data-id="${r.requestId}"
+                                    th:data-name="${r.employeeName}"
+                                    onclick="rejectRequest(this)">
+                                駁回
+                            </button>
+                        </th:block>
+                        <button sec:authorize="hasAuthority('RESIGNATION_EXECUTE')"
+                                th:if="${r.status == 'APPROVED'}"
+                                type="button" class="btn btn-sm btn-danger"
+                                data-action="offboardEmployee"
+                                th:data-id="${r.requestId}"
+                                th:data-no="${r.employeeNo}"
+                                th:data-name="${r.employeeName}"
+                                th:data-date="${r.expectedLastDay}"
+                                onclick="offboardEmployee(this)">
+                            辦理離職
+                        </button>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(resignations)}">
+                    <td colspan="8" class="text-center text-muted py-4">目前尚無離職申請紀錄</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="modal fade" id="submitResignModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="submitResignForm" class="modal-content needs-validation" novalidate>
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">提出離職申請</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">離職類別 <span class="text-danger">*</span></label>
+                        <select id="resignType" class="form-select" required>
+                            <option value="VOLUNTARY">自請離職</option>
+                            <option value="RETIREMENT">退休申請</option>
+                            <option value="CONTRACT_END">聘期屆滿</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">預計最後在職日 <span class="text-danger">*</span></label>
+                        <input type="date" id="resignLastDay" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">離職事由 <span class="text-danger">*</span></label>
+                        <textarea id="resignReason" class="form-control" rows="2" maxlength="500" required></textarea>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">職務交接說明</label>
+                        <textarea id="resignHandover" class="form-control" rows="2" maxlength="1000"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-action="cancel" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary" data-action="submitRequest">送出申請</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="reviewResignModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="reviewResignForm" class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="reviewModalTitle">簽核離職申請</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="reviewReqId">
+                    <input type="hidden" id="reviewDecision" value="APPROVED">
+                    <div class="p-3 rounded-3 mb-3" style="background: var(--hrms-surface-alt);">
+                        <div class="small text-muted">簽核對象</div>
+                        <div class="fw-bold" id="reviewEmpSummary">-</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold" id="reviewCommentLabel">核准意見（選填）</label>
+                        <textarea id="reviewComment" class="form-control" rows="2" maxlength="500"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-action="cancel" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" id="reviewSubmitBtn" class="btn btn-success">確認核准</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="executeTermModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="executeTermForm" class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold"><i class="bi bi-person-check me-2 text-danger"></i>確認辦理離職</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="execReqId">
+                    <p class="mb-2">確認為 <strong id="execEmpLabel"></strong> 辦理離職？執行後將同步：</p>
+                    <ul class="small text-muted mb-3">
+                        <li>更新在職狀態並記錄離職日</li>
+                        <li>寫入離退職務異動紀錄</li>
+                        <li>停用系統帳號並結束連線</li>
+                    </ul>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">實際離職生效日期</label>
+                        <input type="date" id="execTermDate" class="form-control" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-action="cancel" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-danger" data-action="offboardEmployee">確認辦理離職</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const submitModal = new bootstrap.Modal(document.getElementById('submitResignModal'));
+        const reviewModal = new bootstrap.Modal(document.getElementById('reviewResignModal'));
+        const executeModal = new bootstrap.Modal(document.getElementById('executeTermModal'));
+
+        function openSubmitResignModal() {
+            document.getElementById('submitResignForm').reset();
+            document.getElementById('resignLastDay').value = new Date().toISOString().slice(0, 10);
+            submitModal.show();
+        }
+
+        async function submitRequest(e) {
+            e.preventDefault();
+            if (!e.target.checkValidity()) return;
+            try {
+                const res = await HrmsCommon.apiFetch('/api/employee/resignations', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        resignationType: document.getElementById('resignType').value,
+                        expectedLastDay: document.getElementById('resignLastDay').value,
+                        reason: document.getElementById('resignReason').value.trim(),
+                        handoverNotes: document.getElementById('resignHandover').value.trim()
+                    })
+                });
+                HrmsCommon.showToast(res.message);
+                setTimeout(() => window.location.reload(), 550);
+            } catch (err) {
+                HrmsCommon.showToast(err.message, 'danger');
+            }
+        }
+        document.getElementById('submitResignForm').addEventListener('submit', submitRequest);
+
+        async function withdrawRequest(id) {
+            if (!confirm('確認撤回此筆離職申請嗎？')) return;
+            try {
+                const res = await HrmsCommon.apiFetch(`/api/employee/resignations/${id}/cancel`, { method: 'POST' });
+                HrmsCommon.showToast(res.message);
+                setTimeout(() => window.location.reload(), 500);
+            } catch (err) {
+                HrmsCommon.showToast(err.message, 'danger');
+            }
+        }
+        const cancelResignation = withdrawRequest;
+
+        function openReviewDecisionModal(btn, decision) {
+            const isApprove = decision === 'APPROVED';
+            document.getElementById('reviewReqId').value = btn.dataset.id;
+            document.getElementById('reviewDecision').value = decision;
+            document.getElementById('reviewEmpSummary').textContent = btn.dataset.name || '';
+            const commentEl = document.getElementById('reviewComment');
+            commentEl.value = '';
+            commentEl.required = !isApprove;
+            commentEl.placeholder = isApprove ? '可選填交接提醒或簽核意見' : '請填寫駁回此筆申請的原因（必填）';
+
+            document.getElementById('reviewModalTitle').textContent = isApprove
+                ? `核准離職申請 - ${btn.dataset.name}`
+                : `駁回離職申請 - ${btn.dataset.name}`;
+            document.getElementById('reviewCommentLabel').innerHTML = isApprove
+                ? '簽核意見（選填）'
+                : '駁回原因 <span class="text-danger">*</span>';
+            const submitBtn = document.getElementById('reviewSubmitBtn');
+            submitBtn.textContent = isApprove ? '確認核准' : '確認駁回';
+            submitBtn.className = isApprove ? 'btn btn-success' : 'btn btn-danger';
+            reviewModal.show();
+        }
+
+        function approveRequest(btn) {
+            openReviewDecisionModal(btn, 'APPROVED');
+        }
+
+        function rejectRequest(btn) {
+            openReviewDecisionModal(btn, 'REJECTED');
+        }
+
+        document.getElementById('reviewResignForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('reviewReqId').value;
+            const decision = document.getElementById('reviewDecision').value;
+            const comment = document.getElementById('reviewComment').value.trim();
+            if (decision === 'REJECTED' && !comment) {
+                HrmsCommon.showToast('駁回申請時請填寫駁回原因', 'warning');
+                return;
+            }
+            try {
+                const res = await HrmsCommon.apiFetch(`/api/employee/resignations/${id}/review`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        decision,
+                        reviewComment: comment
+                    })
+                });
+                HrmsCommon.showToast(res.message);
+                setTimeout(() => window.location.reload(), 550);
+            } catch (err) {
+                HrmsCommon.showToast(err.message, 'danger');
+            }
+        });
+
+        function offboardEmployee(btn) {
+            document.getElementById('execReqId').value = btn.dataset.id;
+            document.getElementById('execEmpLabel').textContent = `${btn.dataset.no} ${btn.dataset.name}`;
+            document.getElementById('execTermDate').value = btn.dataset.date;
+            executeModal.show();
+        }
+        const openExecuteModal = offboardEmployee;
+
+        document.getElementById('executeTermForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('execReqId').value;
+            try {
+                const res = await HrmsCommon.apiFetch(`/api/employee/resignations/${id}/execute-termination`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        actualTerminationDate: document.getElementById('execTermDate').value
+                    })
+                });
+                HrmsCommon.showToast(res.message);
+                setTimeout(() => window.location.reload(), 650);
+            } catch (err) {
+                HrmsCommon.showToast(err.message, 'danger');
+            }
+        });
+    </script>
+</section>
+</body>
+</html>
